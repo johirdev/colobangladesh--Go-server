@@ -33,11 +33,12 @@ type BusyRange struct {
 
 // BookedDatesResponse: dates the gig's guide is already booked (accepted tours). Grey them out in the calendar.
 type BookedDatesResponse struct {
-	GigID  string      `json:"gig_id" example:"0193a0c4-9f7e-7c2a-a1d3-5f2b9c8e4d10"`
-	From   string      `json:"from" example:"2026-12-01"`
-	To     string      `json:"to" example:"2027-03-01"`
-	Ranges []BusyRange `json:"ranges"`
-	Dates  []string    `json:"dates" example:"2026-12-20,2026-12-21,2026-12-22"`
+	GigID   string      `json:"gig_id,omitempty" example:"0193a0c4-9f7e-7c2a-a1d3-5f2b9c8e4d10"`
+	GuideID string      `json:"guide_id,omitempty" example:"01a21327-c3d7-7c01-b22a-c3a8758945b0"`
+	From    string      `json:"from" example:"2026-12-01"`
+	To      string      `json:"to" example:"2027-03-01"`
+	Ranges  []BusyRange `json:"ranges"`
+	Dates   []string    `json:"dates" example:"2026-12-20,2026-12-21,2026-12-22"`
 }
 
 type BookedDatesQuery struct {

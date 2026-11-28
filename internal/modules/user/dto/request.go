@@ -102,6 +102,16 @@ type ChangePasswordRequest struct {
 
 // ============================================================== profile
 
+// UsernameRequest changes my handle. A leading "@" and upper-case letters are accepted and normalized.
+type UsernameRequest struct {
+	Username string `json:"username" binding:"required,max=21" example:"johir123"`
+}
+
+// UsernameQuery — GET /users/username-available?username=johir123
+type UsernameQuery struct {
+	Username string `form:"username" binding:"required,max=40" example:"johir123"`
+}
+
 // UpdateProfileRequest — PATCH semantics: only fields present are changed.
 // Send an empty string to clear an optional text field.
 type UpdateProfileRequest struct {

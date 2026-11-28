@@ -34,6 +34,7 @@ func toMe(u *domain.User, providers []string, ver *domain.GuideVerification) *dt
 	me := &dto.MeResponse{
 		ID:              u.ID.String(),
 		Role:            string(u.Role),
+		Username:        deref(u.Username),
 		Status:          string(u.Status),
 		Email:           u.Email,
 		EmailVerified:   u.EmailVerified(),
@@ -79,6 +80,7 @@ func toGuideProfile(g *domain.GuideProfile) *dto.GuideProfileResponse {
 		Currency: g.Currency, MaxGroupSize: g.MaxGroupSize, LicenseNumber: g.LicenseNumber,
 		IsAvailable: g.IsAvailable, VerificationStatus: string(g.VerificationStatus), VerifiedAt: g.VerifiedAt,
 		RatingAvg: g.RatingAvg, RatingCount: g.RatingCount, TotalTours: g.TotalTours,
+		CoverURL: g.CoverURL,
 	}
 }
 
@@ -95,13 +97,15 @@ func toVerificationStatus(v *domain.GuideVerification) *dto.VerificationStatusRe
 func toPublicGuide(u *domain.User, detailed bool) dto.PublicGuideResponse {
 	p, g := u.Profile, u.GuideProfile
 	r := dto.PublicGuideResponse{
-		ID: u.ID.String(), FullName: p.FullName, AvatarURL: p.AvatarURL, City: p.City,
+		ID: u.ID.String(), Username: deref(u.Username), FullName: p.FullName, AvatarURL: p.AvatarURL, City: p.City,
 		Headline: g.Headline, Languages: nonNil(g.Languages), ServiceAreas: nonNil(g.ServiceAreas),
 		Specialties: nonNil(g.Specialties), ExperienceYears: g.ExperienceYears,
 		HourlyRate: g.HourlyRate, DailyRate: g.DailyRate, Currency: g.Currency, MaxGroupSize: g.MaxGroupSize,
 		RatingAvg: g.RatingAvg, RatingCount: g.RatingCount, TotalTours: g.TotalTours,
+		CoverURL:   g.CoverURL,
 		IsVerified: g.VerificationStatus == domain.VerificationApproved,
 		IsLicensed: !blankPtr(g.LicenseNumber), VerifiedAt: g.VerifiedAt, MemberSince: u.CreatedAt,
+		LastSeenAt: u.LastLoginAt,
 	}
 	if detailed {
 		r.About = g.About

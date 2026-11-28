@@ -20,6 +20,7 @@ import (
 	"cholobangladesh-server/pkg/token"
 
 	"github.com/google/uuid"
+	"github.com/redis/go-redis/v9"
 )
 
 type Config struct {
@@ -49,6 +50,7 @@ type Deps struct {
 	Storage  domain.FileStorage // nil when Cloudinary is not configured
 	Identity domain.IdentityVerifier
 	Notify   shared.Notifier // in-app + realtime notifications (never nil)
+	Redis    *redis.Client   // presence (online / last seen); nil = everyone shows offline
 }
 
 type Service struct {

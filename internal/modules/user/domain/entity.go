@@ -46,6 +46,7 @@ type User struct {
 	ID              uuid.UUID `gorm:"type:uuid;primaryKey"`
 	Role            Role
 	Status          Status
+	Username        *string // unique handle (@johir123); set automatically when an account is created
 	Email           *string
 	EmailVerifiedAt *time.Time
 	Phone           *string
@@ -102,6 +103,8 @@ type GuideProfile struct {
 	RatingAvg          float64
 	RatingCount        int
 	TotalTours         int
+	CoverURL           *string
+	CoverPublicID      *string
 	CreatedAt          time.Time
 	UpdatedAt          time.Time
 }

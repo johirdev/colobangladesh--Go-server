@@ -54,11 +54,16 @@ func (r *postgres) List(ctx context.Context, f domain.Filter) (listing.Result[do
 		If(missing[f.Missing] != "", missing[f.Missing])
 
 	return listing.Find[domain.Spot](q, f.Params, ListSpec, func(db *gorm.DB) *gorm.DB {
+		// first video (by position) — the card plays it muted on hover
+		cols := `tourist_spots.*,
+			(SELECT pv.youtube_id FROM tourist_spot_videos pv WHERE pv.spot_id = tourist_spots.id
+				ORDER BY pv.position, pv.created_at LIMIT 1) AS preview_video_id`
 		if f.WithCounts {
-			db = db.Select(`tourist_spots.*,
+			cols += `,
 				(SELECT COUNT(*) FROM tourist_spot_images i WHERE i.spot_id = tourist_spots.id) AS image_count,
-				(SELECT COUNT(*) FROM tourist_spot_videos v WHERE v.spot_id = tourist_spots.id) AS video_count`)
+				(SELECT COUNT(*) FROM tourist_spot_videos v WHERE v.spot_id = tourist_spots.id) AS video_count`
 		}
+		db = db.Select(cols)
 		return db.Preload("Division").Preload("District")
 	})
 }

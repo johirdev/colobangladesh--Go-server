@@ -279,6 +279,15 @@ const docTemplate = `{
                         "in": "query"
                     },
                     {
+                        "maximum": 100,
+                        "minimum": 1,
+                        "type": "integer",
+                        "example": 4,
+                        "description": "Party size — only tours that take at least this many people.",
+                        "name": "group_size",
+                        "in": "query"
+                    },
+                    {
                         "type": "string",
                         "example": "",
                         "name": "guide_id",
@@ -291,6 +300,12 @@ const docTemplate = `{
                         "in": "query"
                     },
                     {
+                        "type": "number",
+                        "example": 8,
+                        "name": "max_hours",
+                        "in": "query"
+                    },
+                    {
                         "minimum": 0,
                         "type": "integer",
                         "example": 10000,
@@ -298,10 +313,27 @@ const docTemplate = `{
                         "in": "query"
                     },
                     {
+                        "type": "number",
+                        "example": 1,
+                        "description": "Tour length in hours (inclusive): 1–8 = half/full day, 24+ = multi-day.",
+                        "name": "min_hours",
+                        "in": "query"
+                    },
+                    {
                         "minimum": 0,
                         "type": "integer",
                         "example": 500,
                         "name": "min_price",
+                        "in": "query"
+                    },
+                    {
+                        "enum": [
+                            "per_person",
+                            "per_group"
+                        ],
+                        "type": "string",
+                        "example": "per_person",
+                        "name": "pricing_type",
                         "in": "query"
                     },
                     {
@@ -3771,6 +3803,983 @@ const docTemplate = `{
                 }
             }
         },
+        "/conversations": {
+            "get": {
+                "security": [
+                    {
+                        "BearerAuth": []
+                    }
+                ],
+                "produces": [
+                    "application/json"
+                ],
+                "tags": [
+                    "20. Messages"
+                ],
+                "summary": "My conversations (inbox)",
+                "parameters": [
+                    {
+                        "type": "boolean",
+                        "example": false,
+                        "name": "unread",
+                        "in": "query"
+                    }
+                ],
+                "responses": {
+                    "200": {
+                        "description": "OK",
+                        "schema": {
+                            "allOf": [
+                                {
+                                    "$ref": "#/definitions/response.Body"
+                                },
+                                {
+                                    "type": "object",
+                                    "properties": {
+                                        "data": {
+                                            "$ref": "#/definitions/dto.ConversationPage"
+                                        }
+                                    }
+                                }
+                            ]
+                        }
+                    }
+                }
+            },
+            "post": {
+                "security": [
+                    {
+                        "BearerAuth": []
+                    }
+                ],
+                "description": "A traveller writes to a guide (from the guide's profile or the people search), or a guide\nwrites to a traveller found by @username. Pass the person in ` + "`" + `to` + "`" + ` (` + "`" + `guide_id` + "`" + ` still works\nfor travellers). Creates the conversation the first time, then reuses it. Whoever starts can\nsend 5 messages until the other side replies. Both sides receive ` + "`" + `dm:new` + "`" + ` over Socket.IO.",
+                "consumes": [
+                    "application/json"
+                ],
+                "produces": [
+                    "application/json"
+                ],
+                "tags": [
+                    "20. Messages"
+                ],
+                "summary": "Start a chat (\"Contact me\" / message by @username)",
+                "parameters": [
+                    {
+                        "description": "Guide + first message",
+                        "name": "body",
+                        "in": "body",
+                        "required": true,
+                        "schema": {
+                            "$ref": "#/definitions/dto.StartRequest"
+                        }
+                    }
+                ],
+                "responses": {
+                    "201": {
+                        "description": "Created",
+                        "schema": {
+                            "allOf": [
+                                {
+                                    "$ref": "#/definitions/response.Body"
+                                },
+                                {
+                                    "type": "object",
+                                    "properties": {
+                                        "data": {
+                                            "$ref": "#/definitions/dto.StartResponse"
+                                        }
+                                    }
+                                }
+                            ]
+                        }
+                    },
+                    "404": {
+                        "description": "GUIDE_NOT_FOUND",
+                        "schema": {
+                            "$ref": "#/definitions/response.ErrorResponse"
+                        }
+                    },
+                    "422": {
+                        "description": "CANNOT_MESSAGE_SELF | EMPTY_MESSAGE",
+                        "schema": {
+                            "$ref": "#/definitions/response.ErrorResponse"
+                        }
+                    }
+                }
+            }
+        },
+        "/conversations/delete": {
+            "post": {
+                "security": [
+                    {
+                        "BearerAuth": []
+                    }
+                ],
+                "description": "Removes one or many conversations (up to 100) from MY inbox — travellers and guides alike.\nThe other person keeps the full history. If they write again, the conversation comes back\nshowing only the new messages. Ids you don't take part in are ignored.",
+                "consumes": [
+                    "application/json"
+                ],
+                "produces": [
+                    "application/json"
+                ],
+                "tags": [
+                    "20. Messages"
+                ],
+                "summary": "Delete conversations (for me)",
+                "parameters": [
+                    {
+                        "description": "Conversation ids",
+                        "name": "body",
+                        "in": "body",
+                        "required": true,
+                        "schema": {
+                            "$ref": "#/definitions/dto.DeleteRequest"
+                        }
+                    }
+                ],
+                "responses": {
+                    "200": {
+                        "description": "OK",
+                        "schema": {
+                            "allOf": [
+                                {
+                                    "$ref": "#/definitions/response.Body"
+                                },
+                                {
+                                    "type": "object",
+                                    "properties": {
+                                        "data": {
+                                            "$ref": "#/definitions/dto.DeleteResponse"
+                                        }
+                                    }
+                                }
+                            ]
+                        }
+                    }
+                }
+            }
+        },
+        "/conversations/people": {
+            "get": {
+                "security": [
+                    {
+                        "BearerAuth": []
+                    }
+                ],
+                "description": "Travellers find guides (by @username or name); guides find travellers (by @username only —\nat least 2 characters). Exact username first. ` + "`" + `conversation_id` + "`" + ` is set when you already chat.",
+                "produces": [
+                    "application/json"
+                ],
+                "tags": [
+                    "20. Messages"
+                ],
+                "summary": "Find someone to message (by @username)",
+                "parameters": [
+                    {
+                        "maxLength": 40,
+                        "type": "string",
+                        "example": "@johir",
+                        "name": "q",
+                        "in": "query",
+                        "required": true
+                    }
+                ],
+                "responses": {
+                    "200": {
+                        "description": "OK",
+                        "schema": {
+                            "allOf": [
+                                {
+                                    "$ref": "#/definitions/response.Body"
+                                },
+                                {
+                                    "type": "object",
+                                    "properties": {
+                                        "data": {
+                                            "type": "array",
+                                            "items": {
+                                                "$ref": "#/definitions/dto.PersonHit"
+                                            }
+                                        }
+                                    }
+                                }
+                            ]
+                        }
+                    }
+                }
+            }
+        },
+        "/conversations/unread": {
+            "get": {
+                "security": [
+                    {
+                        "BearerAuth": []
+                    }
+                ],
+                "produces": [
+                    "application/json"
+                ],
+                "tags": [
+                    "20. Messages"
+                ],
+                "summary": "Unread direct messages (badge)",
+                "responses": {
+                    "200": {
+                        "description": "OK",
+                        "schema": {
+                            "allOf": [
+                                {
+                                    "$ref": "#/definitions/response.Body"
+                                },
+                                {
+                                    "type": "object",
+                                    "properties": {
+                                        "data": {
+                                            "$ref": "#/definitions/dto.DMUnread"
+                                        }
+                                    }
+                                }
+                            ]
+                        }
+                    }
+                }
+            }
+        },
+        "/conversations/with/{guideId}": {
+            "get": {
+                "security": [
+                    {
+                        "BearerAuth": []
+                    }
+                ],
+                "description": "` + "`" + `data` + "`" + ` is null when the traveller has not written to this guide yet.",
+                "produces": [
+                    "application/json"
+                ],
+                "tags": [
+                    "20. Messages"
+                ],
+                "summary": "My conversation with a guide",
+                "parameters": [
+                    {
+                        "type": "string",
+                        "format": "uuid",
+                        "description": "Guide (user) ID",
+                        "name": "guideId",
+                        "in": "path",
+                        "required": true
+                    }
+                ],
+                "responses": {
+                    "200": {
+                        "description": "OK",
+                        "schema": {
+                            "allOf": [
+                                {
+                                    "$ref": "#/definitions/response.Body"
+                                },
+                                {
+                                    "type": "object",
+                                    "properties": {
+                                        "data": {
+                                            "$ref": "#/definitions/dto.Conversation"
+                                        }
+                                    }
+                                }
+                            ]
+                        }
+                    }
+                }
+            }
+        },
+        "/conversations/{id}": {
+            "get": {
+                "security": [
+                    {
+                        "BearerAuth": []
+                    }
+                ],
+                "produces": [
+                    "application/json"
+                ],
+                "tags": [
+                    "20. Messages"
+                ],
+                "summary": "One conversation",
+                "parameters": [
+                    {
+                        "type": "string",
+                        "format": "uuid",
+                        "description": "Conversation ID",
+                        "name": "id",
+                        "in": "path",
+                        "required": true
+                    }
+                ],
+                "responses": {
+                    "200": {
+                        "description": "OK",
+                        "schema": {
+                            "allOf": [
+                                {
+                                    "$ref": "#/definitions/response.Body"
+                                },
+                                {
+                                    "type": "object",
+                                    "properties": {
+                                        "data": {
+                                            "$ref": "#/definitions/dto.Conversation"
+                                        }
+                                    }
+                                }
+                            ]
+                        }
+                    },
+                    "404": {
+                        "description": "CONVERSATION_NOT_FOUND",
+                        "schema": {
+                            "$ref": "#/definitions/response.ErrorResponse"
+                        }
+                    }
+                }
+            }
+        },
+        "/conversations/{id}/block": {
+            "post": {
+                "security": [
+                    {
+                        "BearerAuth": []
+                    }
+                ],
+                "description": "Nobody can write until the person who blocked unblocks. Both sides receive ` + "`" + `dm:updated` + "`" + `.",
+                "produces": [
+                    "application/json"
+                ],
+                "tags": [
+                    "20. Messages"
+                ],
+                "summary": "Block a conversation",
+                "parameters": [
+                    {
+                        "type": "string",
+                        "format": "uuid",
+                        "description": "Conversation ID",
+                        "name": "id",
+                        "in": "path",
+                        "required": true
+                    }
+                ],
+                "responses": {
+                    "200": {
+                        "description": "OK",
+                        "schema": {
+                            "allOf": [
+                                {
+                                    "$ref": "#/definitions/response.Body"
+                                },
+                                {
+                                    "type": "object",
+                                    "properties": {
+                                        "data": {
+                                            "$ref": "#/definitions/dto.Conversation"
+                                        }
+                                    }
+                                }
+                            ]
+                        }
+                    }
+                }
+            }
+        },
+        "/conversations/{id}/messages": {
+            "get": {
+                "security": [
+                    {
+                        "BearerAuth": []
+                    }
+                ],
+                "description": "Oldest → newest. Without ` + "`" + `before` + "`" + ` it is the newest page and marks the conversation read.",
+                "produces": [
+                    "application/json"
+                ],
+                "tags": [
+                    "20. Messages"
+                ],
+                "summary": "Messages of a conversation",
+                "parameters": [
+                    {
+                        "type": "string",
+                        "format": "uuid",
+                        "description": "Conversation ID",
+                        "name": "id",
+                        "in": "path",
+                        "required": true
+                    },
+                    {
+                        "maxLength": 40,
+                        "type": "string",
+                        "example": "2026-11-27T10:00:00Z",
+                        "name": "before",
+                        "in": "query"
+                    },
+                    {
+                        "maximum": 100,
+                        "minimum": 1,
+                        "type": "integer",
+                        "example": 50,
+                        "name": "limit",
+                        "in": "query"
+                    }
+                ],
+                "responses": {
+                    "200": {
+                        "description": "OK",
+                        "schema": {
+                            "allOf": [
+                                {
+                                    "$ref": "#/definitions/response.Body"
+                                },
+                                {
+                                    "type": "object",
+                                    "properties": {
+                                        "data": {
+                                            "type": "array",
+                                            "items": {
+                                                "$ref": "#/definitions/dto.DMMessage"
+                                            }
+                                        }
+                                    }
+                                }
+                            ]
+                        }
+                    }
+                }
+            },
+            "post": {
+                "security": [
+                    {
+                        "BearerAuth": []
+                    }
+                ],
+                "description": "Text (` + "`" + `body` + "`" + `), or — guide only — a gig card (` + "`" + `gig_id` + "`" + `, own active gig) with an optional note.\nThe traveller sees the card with a \"Book this tour\" link.",
+                "consumes": [
+                    "application/json"
+                ],
+                "produces": [
+                    "application/json"
+                ],
+                "tags": [
+                    "20. Messages"
+                ],
+                "summary": "Send a message",
+                "parameters": [
+                    {
+                        "type": "string",
+                        "format": "uuid",
+                        "description": "Conversation ID",
+                        "name": "id",
+                        "in": "path",
+                        "required": true
+                    },
+                    {
+                        "description": "Message",
+                        "name": "body",
+                        "in": "body",
+                        "required": true,
+                        "schema": {
+                            "$ref": "#/definitions/dto.SendRequest"
+                        }
+                    }
+                ],
+                "responses": {
+                    "201": {
+                        "description": "Created",
+                        "schema": {
+                            "allOf": [
+                                {
+                                    "$ref": "#/definitions/response.Body"
+                                },
+                                {
+                                    "type": "object",
+                                    "properties": {
+                                        "data": {
+                                            "$ref": "#/definitions/dto.DMMessage"
+                                        }
+                                    }
+                                }
+                            ]
+                        }
+                    },
+                    "403": {
+                        "description": "CONVERSATION_BLOCKED",
+                        "schema": {
+                            "$ref": "#/definitions/response.ErrorResponse"
+                        }
+                    },
+                    "422": {
+                        "description": "EMPTY_MESSAGE | GIG_NOT_SHAREABLE",
+                        "schema": {
+                            "$ref": "#/definitions/response.ErrorResponse"
+                        }
+                    },
+                    "429": {
+                        "description": "WAIT_FOR_REPLY",
+                        "schema": {
+                            "$ref": "#/definitions/response.ErrorResponse"
+                        }
+                    }
+                }
+            }
+        },
+        "/conversations/{id}/messages/{messageId}": {
+            "patch": {
+                "security": [
+                    {
+                        "BearerAuth": []
+                    }
+                ],
+                "description": "Own text messages only, up to 15 minutes after sending. Contact details are hidden again\nuntil a booking is accepted. Both sides receive ` + "`" + `dm:edited` + "`" + ` (the full message).",
+                "consumes": [
+                    "application/json"
+                ],
+                "produces": [
+                    "application/json"
+                ],
+                "tags": [
+                    "20. Messages"
+                ],
+                "summary": "Edit my message",
+                "parameters": [
+                    {
+                        "type": "string",
+                        "format": "uuid",
+                        "description": "Conversation ID",
+                        "name": "id",
+                        "in": "path",
+                        "required": true
+                    },
+                    {
+                        "type": "string",
+                        "format": "uuid",
+                        "description": "Message ID",
+                        "name": "messageId",
+                        "in": "path",
+                        "required": true
+                    },
+                    {
+                        "description": "New text",
+                        "name": "body",
+                        "in": "body",
+                        "required": true,
+                        "schema": {
+                            "$ref": "#/definitions/dto.EditRequest"
+                        }
+                    }
+                ],
+                "responses": {
+                    "200": {
+                        "description": "OK",
+                        "schema": {
+                            "allOf": [
+                                {
+                                    "$ref": "#/definitions/response.Body"
+                                },
+                                {
+                                    "type": "object",
+                                    "properties": {
+                                        "data": {
+                                            "$ref": "#/definitions/dto.DMMessage"
+                                        }
+                                    }
+                                }
+                            ]
+                        }
+                    },
+                    "403": {
+                        "description": "NOT_YOUR_MESSAGE | CONVERSATION_BLOCKED",
+                        "schema": {
+                            "$ref": "#/definitions/response.ErrorResponse"
+                        }
+                    },
+                    "404": {
+                        "description": "MESSAGE_NOT_FOUND",
+                        "schema": {
+                            "$ref": "#/definitions/response.ErrorResponse"
+                        }
+                    },
+                    "422": {
+                        "description": "EMPTY_MESSAGE | MESSAGE_NOT_EDITABLE | EDIT_WINDOW_OVER",
+                        "schema": {
+                            "$ref": "#/definitions/response.ErrorResponse"
+                        }
+                    }
+                }
+            }
+        },
+        "/conversations/{id}/messages/{messageId}/reaction": {
+            "put": {
+                "security": [
+                    {
+                        "BearerAuth": []
+                    }
+                ],
+                "description": "One reaction per person per message (👍 ❤️ 😂 😮 😢 🙏); sending another replaces it.\nBoth sides receive ` + "`" + `dm:reaction` + "`" + `.",
+                "consumes": [
+                    "application/json"
+                ],
+                "produces": [
+                    "application/json"
+                ],
+                "tags": [
+                    "20. Messages"
+                ],
+                "summary": "React to a message",
+                "parameters": [
+                    {
+                        "type": "string",
+                        "format": "uuid",
+                        "description": "Conversation ID",
+                        "name": "id",
+                        "in": "path",
+                        "required": true
+                    },
+                    {
+                        "type": "string",
+                        "format": "uuid",
+                        "description": "Message ID",
+                        "name": "messageId",
+                        "in": "path",
+                        "required": true
+                    },
+                    {
+                        "description": "Emoji",
+                        "name": "body",
+                        "in": "body",
+                        "required": true,
+                        "schema": {
+                            "$ref": "#/definitions/dto.ReactRequest"
+                        }
+                    }
+                ],
+                "responses": {
+                    "200": {
+                        "description": "OK",
+                        "schema": {
+                            "allOf": [
+                                {
+                                    "$ref": "#/definitions/response.Body"
+                                },
+                                {
+                                    "type": "object",
+                                    "properties": {
+                                        "data": {
+                                            "$ref": "#/definitions/dto.ReactionUpdate"
+                                        }
+                                    }
+                                }
+                            ]
+                        }
+                    },
+                    "403": {
+                        "description": "CONVERSATION_BLOCKED",
+                        "schema": {
+                            "$ref": "#/definitions/response.ErrorResponse"
+                        }
+                    },
+                    "404": {
+                        "description": "MESSAGE_NOT_FOUND",
+                        "schema": {
+                            "$ref": "#/definitions/response.ErrorResponse"
+                        }
+                    },
+                    "422": {
+                        "description": "INVALID_REACTION",
+                        "schema": {
+                            "$ref": "#/definitions/response.ErrorResponse"
+                        }
+                    }
+                }
+            },
+            "delete": {
+                "security": [
+                    {
+                        "BearerAuth": []
+                    }
+                ],
+                "produces": [
+                    "application/json"
+                ],
+                "tags": [
+                    "20. Messages"
+                ],
+                "summary": "Remove my reaction from a message",
+                "parameters": [
+                    {
+                        "type": "string",
+                        "format": "uuid",
+                        "description": "Conversation ID",
+                        "name": "id",
+                        "in": "path",
+                        "required": true
+                    },
+                    {
+                        "type": "string",
+                        "format": "uuid",
+                        "description": "Message ID",
+                        "name": "messageId",
+                        "in": "path",
+                        "required": true
+                    }
+                ],
+                "responses": {
+                    "200": {
+                        "description": "OK",
+                        "schema": {
+                            "allOf": [
+                                {
+                                    "$ref": "#/definitions/response.Body"
+                                },
+                                {
+                                    "type": "object",
+                                    "properties": {
+                                        "data": {
+                                            "$ref": "#/definitions/dto.ReactionUpdate"
+                                        }
+                                    }
+                                }
+                            ]
+                        }
+                    }
+                }
+            }
+        },
+        "/conversations/{id}/profile": {
+            "get": {
+                "security": [
+                    {
+                        "BearerAuth": []
+                    }
+                ],
+                "description": "Public profile of the person you are chatting with: name, photo, bio, city / country,\nverified badges, member since, trips and reviews, tours together. Only participants of the\nconversation can see it; phone, e-mail, WhatsApp, date of birth and gender are never included.",
+                "produces": [
+                    "application/json"
+                ],
+                "tags": [
+                    "20. Messages"
+                ],
+                "summary": "The other person's profile (from the chat header)",
+                "parameters": [
+                    {
+                        "type": "string",
+                        "format": "uuid",
+                        "description": "Conversation ID",
+                        "name": "id",
+                        "in": "path",
+                        "required": true
+                    }
+                ],
+                "responses": {
+                    "200": {
+                        "description": "OK",
+                        "schema": {
+                            "allOf": [
+                                {
+                                    "$ref": "#/definitions/response.Body"
+                                },
+                                {
+                                    "type": "object",
+                                    "properties": {
+                                        "data": {
+                                            "$ref": "#/definitions/dto.Profile"
+                                        }
+                                    }
+                                }
+                            ]
+                        }
+                    },
+                    "404": {
+                        "description": "CONVERSATION_NOT_FOUND",
+                        "schema": {
+                            "$ref": "#/definitions/response.ErrorResponse"
+                        }
+                    }
+                }
+            }
+        },
+        "/conversations/{id}/read": {
+            "post": {
+                "security": [
+                    {
+                        "BearerAuth": []
+                    }
+                ],
+                "produces": [
+                    "application/json"
+                ],
+                "tags": [
+                    "20. Messages"
+                ],
+                "summary": "Mark a conversation read",
+                "parameters": [
+                    {
+                        "type": "string",
+                        "format": "uuid",
+                        "description": "Conversation ID",
+                        "name": "id",
+                        "in": "path",
+                        "required": true
+                    }
+                ],
+                "responses": {
+                    "200": {
+                        "description": "OK",
+                        "schema": {
+                            "$ref": "#/definitions/response.Body"
+                        }
+                    }
+                }
+            }
+        },
+        "/conversations/{id}/report": {
+            "post": {
+                "security": [
+                    {
+                        "BearerAuth": []
+                    }
+                ],
+                "description": "Once per person per conversation. Admins are notified.",
+                "consumes": [
+                    "application/json"
+                ],
+                "produces": [
+                    "application/json"
+                ],
+                "tags": [
+                    "20. Messages"
+                ],
+                "summary": "Report a conversation (spam, scam, abuse, off-platform payment)",
+                "parameters": [
+                    {
+                        "type": "string",
+                        "format": "uuid",
+                        "description": "Conversation ID",
+                        "name": "id",
+                        "in": "path",
+                        "required": true
+                    },
+                    {
+                        "description": "Reason",
+                        "name": "body",
+                        "in": "body",
+                        "required": true,
+                        "schema": {
+                            "$ref": "#/definitions/dto.ReportRequest"
+                        }
+                    }
+                ],
+                "responses": {
+                    "201": {
+                        "description": "Created",
+                        "schema": {
+                            "$ref": "#/definitions/response.Body"
+                        }
+                    },
+                    "409": {
+                        "description": "ALREADY_REPORTED",
+                        "schema": {
+                            "$ref": "#/definitions/response.ErrorResponse"
+                        }
+                    }
+                }
+            }
+        },
+        "/conversations/{id}/typing": {
+            "post": {
+                "security": [
+                    {
+                        "BearerAuth": []
+                    }
+                ],
+                "description": "Pushes ` + "`" + `dm:typing` + "`" + ` to the other side (nothing is stored). Send at most every few seconds.",
+                "produces": [
+                    "application/json"
+                ],
+                "tags": [
+                    "20. Messages"
+                ],
+                "summary": "\"Is typing…\" signal",
+                "parameters": [
+                    {
+                        "type": "string",
+                        "format": "uuid",
+                        "description": "Conversation ID",
+                        "name": "id",
+                        "in": "path",
+                        "required": true
+                    }
+                ],
+                "responses": {
+                    "200": {
+                        "description": "OK",
+                        "schema": {
+                            "$ref": "#/definitions/response.Body"
+                        }
+                    }
+                }
+            }
+        },
+        "/conversations/{id}/unblock": {
+            "post": {
+                "security": [
+                    {
+                        "BearerAuth": []
+                    }
+                ],
+                "produces": [
+                    "application/json"
+                ],
+                "tags": [
+                    "20. Messages"
+                ],
+                "summary": "Unblock a conversation (only the person who blocked it)",
+                "parameters": [
+                    {
+                        "type": "string",
+                        "format": "uuid",
+                        "description": "Conversation ID",
+                        "name": "id",
+                        "in": "path",
+                        "required": true
+                    }
+                ],
+                "responses": {
+                    "200": {
+                        "description": "OK",
+                        "schema": {
+                            "allOf": [
+                                {
+                                    "$ref": "#/definitions/response.Body"
+                                },
+                                {
+                                    "type": "object",
+                                    "properties": {
+                                        "data": {
+                                            "$ref": "#/definitions/dto.Conversation"
+                                        }
+                                    }
+                                }
+                            ]
+                        }
+                    },
+                    "403": {
+                        "description": "NOT_BLOCKER",
+                        "schema": {
+                            "$ref": "#/definitions/response.ErrorResponse"
+                        }
+                    }
+                }
+            }
+        },
         "/geo/districts": {
             "get": {
                 "description": "Each district has ` + "`" + `latitude` + "`" + `/` + "`" + `longitude` + "`" + ` (for map markers) and ` + "`" + `spot_count` + "`" + ` (published tourist spots).",
@@ -4113,6 +5122,15 @@ const docTemplate = `{
                         "in": "query"
                     },
                     {
+                        "maximum": 100,
+                        "minimum": 1,
+                        "type": "integer",
+                        "example": 4,
+                        "description": "Party size — only tours that take at least this many people.",
+                        "name": "group_size",
+                        "in": "query"
+                    },
+                    {
                         "type": "string",
                         "example": "",
                         "name": "guide_id",
@@ -4125,6 +5143,12 @@ const docTemplate = `{
                         "in": "query"
                     },
                     {
+                        "type": "number",
+                        "example": 8,
+                        "name": "max_hours",
+                        "in": "query"
+                    },
+                    {
                         "minimum": 0,
                         "type": "integer",
                         "example": 10000,
@@ -4132,10 +5156,27 @@ const docTemplate = `{
                         "in": "query"
                     },
                     {
+                        "type": "number",
+                        "example": 1,
+                        "description": "Tour length in hours (inclusive): 1–8 = half/full day, 24+ = multi-day.",
+                        "name": "min_hours",
+                        "in": "query"
+                    },
+                    {
                         "minimum": 0,
                         "type": "integer",
                         "example": 500,
                         "name": "min_price",
+                        "in": "query"
+                    },
+                    {
+                        "enum": [
+                            "per_person",
+                            "per_group"
+                        ],
+                        "type": "string",
+                        "example": "per_person",
+                        "name": "pricing_type",
                         "in": "query"
                     },
                     {
@@ -4971,6 +6012,101 @@ const docTemplate = `{
                 }
             }
         },
+        "/guides/me/cover": {
+            "put": {
+                "security": [
+                    {
+                        "BearerAuth": []
+                    }
+                ],
+                "description": "multipart/form-data with field ` + "`" + `cover` + "`" + `. JPEG, PNG or WEBP, max MAX_UPLOAD_SIZE_MB, min 300px\non the short side. Crop it to 2:1 on the client (banner on guide cards and the public\nprofile). Replaces the previous photo.",
+                "consumes": [
+                    "multipart/form-data"
+                ],
+                "produces": [
+                    "application/json"
+                ],
+                "tags": [
+                    "6. Guide · My guide profile \u0026 KYC"
+                ],
+                "summary": "Upload my cover photo",
+                "parameters": [
+                    {
+                        "type": "file",
+                        "description": "Image file",
+                        "name": "cover",
+                        "in": "formData",
+                        "required": true
+                    }
+                ],
+                "responses": {
+                    "200": {
+                        "description": "OK",
+                        "schema": {
+                            "allOf": [
+                                {
+                                    "$ref": "#/definitions/response.Body"
+                                },
+                                {
+                                    "type": "object",
+                                    "properties": {
+                                        "data": {
+                                            "$ref": "#/definitions/dto.MeResponse"
+                                        }
+                                    }
+                                }
+                            ]
+                        }
+                    },
+                    "422": {
+                        "description": "VALIDATION_ERROR",
+                        "schema": {
+                            "$ref": "#/definitions/response.ErrorResponse"
+                        }
+                    },
+                    "503": {
+                        "description": "UPLOAD_UNAVAILABLE",
+                        "schema": {
+                            "$ref": "#/definitions/response.ErrorResponse"
+                        }
+                    }
+                }
+            },
+            "delete": {
+                "security": [
+                    {
+                        "BearerAuth": []
+                    }
+                ],
+                "produces": [
+                    "application/json"
+                ],
+                "tags": [
+                    "6. Guide · My guide profile \u0026 KYC"
+                ],
+                "summary": "Remove my cover photo (default cover is shown)",
+                "responses": {
+                    "200": {
+                        "description": "OK",
+                        "schema": {
+                            "allOf": [
+                                {
+                                    "$ref": "#/definitions/response.Body"
+                                },
+                                {
+                                    "type": "object",
+                                    "properties": {
+                                        "data": {
+                                            "$ref": "#/definitions/dto.MeResponse"
+                                        }
+                                    }
+                                }
+                            ]
+                        }
+                    }
+                }
+            }
+        },
         "/guides/me/profile": {
             "put": {
                 "security": [
@@ -5225,6 +6361,108 @@ const docTemplate = `{
                                     "properties": {
                                         "data": {
                                             "$ref": "#/definitions/dto.PublicGuideResponse"
+                                        }
+                                    }
+                                }
+                            ]
+                        }
+                    },
+                    "404": {
+                        "description": "GUIDE_NOT_FOUND",
+                        "schema": {
+                            "$ref": "#/definitions/response.ErrorResponse"
+                        }
+                    }
+                }
+            }
+        },
+        "/guides/{id}/booked-dates": {
+            "get": {
+                "description": "Days the guide is already booked (accepted tours of any gig). Default range: today → +6 months.\nNo personal data.",
+                "produces": [
+                    "application/json"
+                ],
+                "tags": [
+                    "14. Gigs · Public"
+                ],
+                "summary": "Booked dates of a guide (profile availability calendar)",
+                "parameters": [
+                    {
+                        "type": "string",
+                        "format": "uuid",
+                        "description": "Guide (user) ID",
+                        "name": "id",
+                        "in": "path",
+                        "required": true
+                    },
+                    {
+                        "type": "string",
+                        "example": "2026-12-01",
+                        "name": "from",
+                        "in": "query"
+                    },
+                    {
+                        "type": "string",
+                        "example": "2027-03-01",
+                        "name": "to",
+                        "in": "query"
+                    }
+                ],
+                "responses": {
+                    "200": {
+                        "description": "OK",
+                        "schema": {
+                            "allOf": [
+                                {
+                                    "$ref": "#/definitions/response.Body"
+                                },
+                                {
+                                    "type": "object",
+                                    "properties": {
+                                        "data": {
+                                            "$ref": "#/definitions/dto.BookedDatesResponse"
+                                        }
+                                    }
+                                }
+                            ]
+                        }
+                    }
+                }
+            }
+        },
+        "/guides/{id}/status": {
+            "get": {
+                "description": "Live: online / last seen, average first-reply time and response rate (last 90 days),\ndate of the last completed tour. Shown on the guide profile next to \"Contact me\".",
+                "produces": [
+                    "application/json"
+                ],
+                "tags": [
+                    "20. Messages"
+                ],
+                "summary": "Guide online status \u0026 responsiveness (public)",
+                "parameters": [
+                    {
+                        "type": "string",
+                        "format": "uuid",
+                        "description": "Guide (user) ID",
+                        "name": "id",
+                        "in": "path",
+                        "required": true
+                    }
+                ],
+                "responses": {
+                    "200": {
+                        "description": "OK",
+                        "schema": {
+                            "allOf": [
+                                {
+                                    "$ref": "#/definitions/response.Body"
+                                },
+                                {
+                                    "type": "object",
+                                    "properties": {
+                                        "data": {
+                                            "$ref": "#/definitions/dto.GuideStatus"
                                         }
                                     }
                                 }
@@ -6656,6 +7894,59 @@ const docTemplate = `{
                 }
             }
         },
+        "/people/{id}": {
+            "get": {
+                "security": [
+                    {
+                        "BearerAuth": []
+                    }
+                ],
+                "description": "Used by chat headers (direct and booking chat). Guides are public; a traveller's profile is\nvisible only to people they chat or have a booking with (others get 404). Includes @username,\nlive presence and travel stats — never contact details, date of birth or gender.",
+                "produces": [
+                    "application/json"
+                ],
+                "tags": [
+                    "20. Messages"
+                ],
+                "summary": "Someone's public profile",
+                "parameters": [
+                    {
+                        "type": "string",
+                        "format": "uuid",
+                        "description": "User ID",
+                        "name": "id",
+                        "in": "path",
+                        "required": true
+                    }
+                ],
+                "responses": {
+                    "200": {
+                        "description": "OK",
+                        "schema": {
+                            "allOf": [
+                                {
+                                    "$ref": "#/definitions/response.Body"
+                                },
+                                {
+                                    "type": "object",
+                                    "properties": {
+                                        "data": {
+                                            "$ref": "#/definitions/dto.Profile"
+                                        }
+                                    }
+                                }
+                            ]
+                        }
+                    },
+                    "404": {
+                        "description": "USER_NOT_FOUND",
+                        "schema": {
+                            "$ref": "#/definitions/response.ErrorResponse"
+                        }
+                    }
+                }
+            }
+        },
         "/realtime/ticket": {
             "post": {
                 "security": [
@@ -7645,6 +8936,116 @@ const docTemplate = `{
                     }
                 }
             }
+        },
+        "/users/me/username": {
+            "put": {
+                "security": [
+                    {
+                        "BearerAuth": []
+                    }
+                ],
+                "description": "3–20 characters: lowercase letters, numbers, ` + "`" + `_` + "`" + ` and ` + "`" + `.` + "`" + `, starting with a letter. Unique\n(case-insensitive); handles of deleted accounts are never reused. A leading ` + "`" + `@` + "`" + ` is accepted.",
+                "consumes": [
+                    "application/json"
+                ],
+                "produces": [
+                    "application/json"
+                ],
+                "tags": [
+                    "5. Me · Profile \u0026 account"
+                ],
+                "summary": "Change my username (@handle)",
+                "parameters": [
+                    {
+                        "description": "New username",
+                        "name": "body",
+                        "in": "body",
+                        "required": true,
+                        "schema": {
+                            "$ref": "#/definitions/dto.UsernameRequest"
+                        }
+                    }
+                ],
+                "responses": {
+                    "200": {
+                        "description": "OK",
+                        "schema": {
+                            "allOf": [
+                                {
+                                    "$ref": "#/definitions/response.Body"
+                                },
+                                {
+                                    "type": "object",
+                                    "properties": {
+                                        "data": {
+                                            "$ref": "#/definitions/dto.MeResponse"
+                                        }
+                                    }
+                                }
+                            ]
+                        }
+                    },
+                    "409": {
+                        "description": "USERNAME_TAKEN",
+                        "schema": {
+                            "$ref": "#/definitions/response.ErrorResponse"
+                        }
+                    },
+                    "422": {
+                        "description": "USERNAME_INVALID | USERNAME_RESERVED",
+                        "schema": {
+                            "$ref": "#/definitions/response.ErrorResponse"
+                        }
+                    }
+                }
+            }
+        },
+        "/users/username-available": {
+            "get": {
+                "security": [
+                    {
+                        "BearerAuth": []
+                    }
+                ],
+                "description": "For live feedback while typing. When it can't be used, ` + "`" + `reason` + "`" + ` says why and ` + "`" + `suggestions` + "`" + ` lists free ones.",
+                "produces": [
+                    "application/json"
+                ],
+                "tags": [
+                    "5. Me · Profile \u0026 account"
+                ],
+                "summary": "Is a username free?",
+                "parameters": [
+                    {
+                        "maxLength": 40,
+                        "type": "string",
+                        "example": "johir123",
+                        "name": "username",
+                        "in": "query",
+                        "required": true
+                    }
+                ],
+                "responses": {
+                    "200": {
+                        "description": "OK",
+                        "schema": {
+                            "allOf": [
+                                {
+                                    "$ref": "#/definitions/response.Body"
+                                },
+                                {
+                                    "type": "object",
+                                    "properties": {
+                                        "data": {
+                                            "$ref": "#/definitions/dto.UsernameAvailability"
+                                        }
+                                    }
+                                }
+                            ]
+                        }
+                    }
+                }
+            }
         }
     },
     "definitions": {
@@ -8019,6 +9420,10 @@ const docTemplate = `{
                 "gig_id": {
                     "type": "string",
                     "example": "0193a0c4-9f7e-7c2a-a1d3-5f2b9c8e4d10"
+                },
+                "guide_id": {
+                    "type": "string",
+                    "example": "01a21327-c3d7-7c01-b22a-c3a8758945b0"
                 },
                 "ranges": {
                     "type": "array",
@@ -8509,6 +9914,65 @@ const docTemplate = `{
                 }
             }
         },
+        "dto.Conversation": {
+            "type": "object",
+            "properties": {
+                "as": {
+                    "description": "My side of the conversation.",
+                    "type": "string",
+                    "enum": [
+                        "traveller",
+                        "guide"
+                    ],
+                    "example": "traveller"
+                },
+                "blocked": {
+                    "description": "Blocked by either side; BlockedByMe tells who can unblock.",
+                    "type": "boolean",
+                    "example": false
+                },
+                "blocked_by_me": {
+                    "type": "boolean",
+                    "example": false
+                },
+                "contacts_shared": {
+                    "description": "Contact details are visible only after a booking between the two is accepted.",
+                    "type": "boolean",
+                    "example": false
+                },
+                "created_at": {
+                    "type": "string"
+                },
+                "id": {
+                    "type": "string",
+                    "example": "0193a0c4-9f7e-7c2a-a1d3-5f2b9c8e4d11"
+                },
+                "last_message": {
+                    "$ref": "#/definitions/dto.LastMessage"
+                },
+                "other": {
+                    "$ref": "#/definitions/dto.DMPerson"
+                },
+                "unread": {
+                    "type": "integer",
+                    "example": 2
+                }
+            }
+        },
+        "dto.ConversationPage": {
+            "type": "object",
+            "properties": {
+                "items": {
+                    "type": "array",
+                    "items": {
+                        "$ref": "#/definitions/dto.Conversation"
+                    }
+                },
+                "meta": {
+                    "$ref": "#/definitions/response.PageMeta"
+                }
+            }
+        },
         "dto.CreateBookingRequest": {
             "type": "object",
             "required": [
@@ -8815,6 +10279,118 @@ const docTemplate = `{
                 }
             }
         },
+        "dto.DMMessage": {
+            "type": "object",
+            "properties": {
+                "body": {
+                    "type": "string",
+                    "example": "Hi! Are you free on 20 December?"
+                },
+                "client_id": {
+                    "type": "string"
+                },
+                "conversation_id": {
+                    "type": "string",
+                    "example": "0193a0c4-9f7e-7c2a-a1d3-5f2b9c8e4d11"
+                },
+                "created_at": {
+                    "type": "string"
+                },
+                "edited_at": {
+                    "description": "Set when the sender edited the text.",
+                    "type": "string"
+                },
+                "gig": {
+                    "$ref": "#/definitions/dto.GigCard"
+                },
+                "id": {
+                    "type": "string",
+                    "example": "0193a0c4-9f7e-7c2a-a1d3-5f2b9c8e4d10"
+                },
+                "kind": {
+                    "type": "string",
+                    "enum": [
+                        "text",
+                        "gig"
+                    ],
+                    "example": "text"
+                },
+                "masked": {
+                    "description": "Contact details in the text were hidden (no accepted booking between the two yet).",
+                    "type": "boolean",
+                    "example": false
+                },
+                "mine": {
+                    "type": "boolean",
+                    "example": true
+                },
+                "reactions": {
+                    "type": "array",
+                    "items": {
+                        "$ref": "#/definitions/dto.Reaction"
+                    }
+                },
+                "read_at": {
+                    "type": "string"
+                },
+                "sender_id": {
+                    "type": "string",
+                    "example": "0193a0c4-9f7e-7c2a-a1d3-5f2b9c8e4d12"
+                }
+            }
+        },
+        "dto.DMPerson": {
+            "type": "object",
+            "properties": {
+                "avatar_url": {
+                    "type": "string"
+                },
+                "full_name": {
+                    "type": "string",
+                    "example": "Rahim Uddin"
+                },
+                "id": {
+                    "type": "string",
+                    "example": "01a21327-c3d7-7c01-b22a-c3a8758945b0"
+                },
+                "last_seen_at": {
+                    "type": "string"
+                },
+                "online": {
+                    "type": "boolean",
+                    "example": true
+                },
+                "role": {
+                    "type": "string",
+                    "example": "guide"
+                },
+                "username": {
+                    "type": "string",
+                    "example": "rahim.guide"
+                }
+            }
+        },
+        "dto.DMUnread": {
+            "type": "object",
+            "properties": {
+                "conversations": {
+                    "type": "object",
+                    "additionalProperties": {
+                        "type": "integer",
+                        "format": "int64"
+                    }
+                },
+                "people": {
+                    "description": "People: how many people sent the unread messages (one per conversation).",
+                    "type": "integer",
+                    "example": 2
+                },
+                "total": {
+                    "type": "integer",
+                    "example": 3
+                }
+            }
+        },
         "dto.DeleteAccountRequest": {
             "type": "object",
             "required": [
@@ -8829,6 +10405,35 @@ const docTemplate = `{
                     "type": "string",
                     "maxLength": 72,
                     "example": "Travel2026!"
+                }
+            }
+        },
+        "dto.DeleteRequest": {
+            "type": "object",
+            "required": [
+                "ids"
+            ],
+            "properties": {
+                "ids": {
+                    "type": "array",
+                    "maxItems": 100,
+                    "minItems": 1,
+                    "items": {
+                        "type": "string"
+                    },
+                    "example": [
+                        "0193a0c4-9f7e-7c2a-a1d3-5f2b9c8e4d11"
+                    ]
+                }
+            }
+        },
+        "dto.DeleteResponse": {
+            "type": "object",
+            "properties": {
+                "deleted": {
+                    "description": "How many conversations were removed (ids that are not yours are ignored).",
+                    "type": "integer",
+                    "example": 3
                 }
             }
         },
@@ -9124,6 +10729,19 @@ const docTemplate = `{
                 }
             }
         },
+        "dto.EditRequest": {
+            "type": "object",
+            "required": [
+                "body"
+            ],
+            "properties": {
+                "body": {
+                    "type": "string",
+                    "maxLength": 2000,
+                    "example": "Sure — I'm free on 21 December too."
+                }
+            }
+        },
         "dto.EmailOTPRequest": {
             "type": "object",
             "required": [
@@ -9319,6 +10937,59 @@ const docTemplate = `{
                 "slug": {
                     "type": "string",
                     "example": "chattogram"
+                }
+            }
+        },
+        "dto.GigCard": {
+            "type": "object",
+            "properties": {
+                "available": {
+                    "description": "false when the gig was paused / removed after it was shared.",
+                    "type": "boolean",
+                    "example": true
+                },
+                "cover_image_url": {
+                    "type": "string"
+                },
+                "currency": {
+                    "type": "string",
+                    "example": "BDT"
+                },
+                "duration_hours": {
+                    "type": "number",
+                    "example": 48
+                },
+                "id": {
+                    "type": "string",
+                    "example": "0193a0c4-9f7e-7c2a-a1d3-5f2b9c8e4d10"
+                },
+                "max_group_size": {
+                    "type": "integer",
+                    "example": 8
+                },
+                "price": {
+                    "type": "integer",
+                    "example": 6000
+                },
+                "pricing_type": {
+                    "type": "string",
+                    "example": "per_group"
+                },
+                "rating_avg": {
+                    "type": "number",
+                    "example": 4.9
+                },
+                "rating_count": {
+                    "type": "integer",
+                    "example": 12
+                },
+                "spot_title": {
+                    "type": "string",
+                    "example": "Sundarbans"
+                },
+                "title": {
+                    "type": "string",
+                    "example": "3-day Sundarbans boat safari"
                 }
             }
         },
@@ -9520,6 +11191,11 @@ const docTemplate = `{
                     "type": "string",
                     "example": "I have been guiding travellers..."
                 },
+                "cover_url": {
+                    "description": "Uploaded cover photo (2:1). Null → the client shows its default cover.",
+                    "type": "string",
+                    "example": "https://res.cloudinary.com/demo/image/upload/v1/guide-covers/x.jpg"
+                },
                 "currency": {
                     "type": "string",
                     "example": "BDT"
@@ -9656,6 +11332,35 @@ const docTemplate = `{
                 "verified": {
                     "type": "boolean",
                     "example": true
+                }
+            }
+        },
+        "dto.GuideStatus": {
+            "type": "object",
+            "properties": {
+                "avg_response_minutes": {
+                    "description": "Average minutes to the first reply (last 90 days); null when there is no data yet.",
+                    "type": "integer",
+                    "example": 45
+                },
+                "guide_id": {
+                    "type": "string",
+                    "example": "01a21327-c3d7-7c01-b22a-c3a8758945b0"
+                },
+                "last_seen_at": {
+                    "type": "string"
+                },
+                "last_tour_at": {
+                    "type": "string"
+                },
+                "online": {
+                    "type": "boolean",
+                    "example": true
+                },
+                "response_rate": {
+                    "description": "% of travellers' conversations answered (last 90 days); null when there is no data yet.",
+                    "type": "integer",
+                    "example": 100
                 }
             }
         },
@@ -9807,6 +11512,26 @@ const docTemplate = `{
                     "maxLength": 150,
                     "minLength": 2,
                     "example": "Boat leaves Mongla for Harbaria"
+                }
+            }
+        },
+        "dto.LastMessage": {
+            "type": "object",
+            "properties": {
+                "body": {
+                    "type": "string",
+                    "example": "Hi! Are you free on 20 December?"
+                },
+                "created_at": {
+                    "type": "string"
+                },
+                "kind": {
+                    "type": "string",
+                    "example": "text"
+                },
+                "mine": {
+                    "type": "boolean",
+                    "example": false
                 }
             }
         },
@@ -9966,6 +11691,10 @@ const docTemplate = `{
                         "deleted"
                     ],
                     "example": "active"
+                },
+                "username": {
+                    "type": "string",
+                    "example": "johir123"
                 }
             }
         },
@@ -10435,6 +12164,44 @@ const docTemplate = `{
                 }
             }
         },
+        "dto.PersonHit": {
+            "type": "object",
+            "properties": {
+                "avatar_url": {
+                    "type": "string"
+                },
+                "city": {
+                    "type": "string",
+                    "example": "Khulna"
+                },
+                "conversation_id": {
+                    "type": "string"
+                },
+                "full_name": {
+                    "type": "string",
+                    "example": "Rahim Uddin"
+                },
+                "id": {
+                    "type": "string",
+                    "example": "01a21327-c3d7-7c01-b22a-c3a8758945b0"
+                },
+                "last_seen_at": {
+                    "type": "string"
+                },
+                "online": {
+                    "type": "boolean",
+                    "example": true
+                },
+                "role": {
+                    "type": "string",
+                    "example": "guide"
+                },
+                "username": {
+                    "type": "string",
+                    "example": "rahim.guide"
+                }
+            }
+        },
         "dto.PersonRef": {
             "type": "object",
             "properties": {
@@ -10488,6 +12255,83 @@ const docTemplate = `{
                 "phone": {
                     "type": "string",
                     "example": "01712345678"
+                }
+            }
+        },
+        "dto.Profile": {
+            "type": "object",
+            "properties": {
+                "avatar_url": {
+                    "type": "string"
+                },
+                "bio": {
+                    "type": "string",
+                    "example": "Backpacker, tea lover."
+                },
+                "city": {
+                    "type": "string",
+                    "example": "New York"
+                },
+                "country_code": {
+                    "type": "string",
+                    "example": "US"
+                },
+                "email_verified": {
+                    "description": "Verified e-mail / phone (the values themselves stay private).",
+                    "type": "boolean",
+                    "example": true
+                },
+                "full_name": {
+                    "type": "string",
+                    "example": "John Carter"
+                },
+                "id": {
+                    "type": "string",
+                    "example": "01a21325-78e2-7e9f-98d1-50c0294f58fa"
+                },
+                "language": {
+                    "type": "string",
+                    "example": "en"
+                },
+                "last_seen_at": {
+                    "type": "string"
+                },
+                "member_since": {
+                    "type": "string"
+                },
+                "online": {
+                    "type": "boolean",
+                    "example": false
+                },
+                "phone_verified": {
+                    "type": "boolean",
+                    "example": false
+                },
+                "reviews_written": {
+                    "type": "integer",
+                    "example": 2
+                },
+                "role": {
+                    "type": "string",
+                    "enum": [
+                        "user",
+                        "guide"
+                    ],
+                    "example": "user"
+                },
+                "tours_with_me": {
+                    "description": "Completed tours between me and this person.",
+                    "type": "integer",
+                    "example": 1
+                },
+                "trips_completed": {
+                    "description": "As a traveller: completed trips and reviews written on CholoBangladesh.",
+                    "type": "integer",
+                    "example": 3
+                },
+                "username": {
+                    "type": "string",
+                    "example": "john.carter"
                 }
             }
         },
@@ -10547,6 +12391,10 @@ const docTemplate = `{
                     "type": "string",
                     "example": "Khulna"
                 },
+                "cover_url": {
+                    "type": "string",
+                    "example": "https://res.cloudinary.com/demo/image/upload/v1/guide-covers/x.jpg"
+                },
                 "currency": {
                     "type": "string",
                     "example": "BDT"
@@ -10593,12 +12441,20 @@ const docTemplate = `{
                         "en"
                     ]
                 },
+                "last_seen_at": {
+                    "type": "string"
+                },
                 "max_group_size": {
                     "type": "integer",
                     "example": 8
                 },
                 "member_since": {
                     "type": "string"
+                },
+                "online": {
+                    "description": "Live presence: online now, else when they were last active (socket or sign-in).",
+                    "type": "boolean",
+                    "example": false
                 },
                 "rating_avg": {
                     "type": "number",
@@ -10630,6 +12486,10 @@ const docTemplate = `{
                 "total_tours": {
                     "type": "integer",
                     "example": 52
+                },
+                "username": {
+                    "type": "string",
+                    "example": "rahim.guide"
                 },
                 "verified_at": {
                     "type": "string"
@@ -10667,6 +12527,53 @@ const docTemplate = `{
                 "used": {
                     "type": "integer",
                     "example": 5
+                }
+            }
+        },
+        "dto.ReactRequest": {
+            "type": "object",
+            "required": [
+                "emoji"
+            ],
+            "properties": {
+                "emoji": {
+                    "type": "string",
+                    "maxLength": 16,
+                    "example": "👍"
+                }
+            }
+        },
+        "dto.Reaction": {
+            "type": "object",
+            "properties": {
+                "emoji": {
+                    "type": "string",
+                    "example": "👍"
+                },
+                "mine": {
+                    "type": "boolean",
+                    "example": false
+                },
+                "user_id": {
+                    "type": "string",
+                    "example": "0193a0c4-9f7e-7c2a-a1d3-5f2b9c8e4d12"
+                }
+            }
+        },
+        "dto.ReactionUpdate": {
+            "type": "object",
+            "properties": {
+                "conversation_id": {
+                    "type": "string"
+                },
+                "message_id": {
+                    "type": "string"
+                },
+                "reactions": {
+                    "type": "array",
+                    "items": {
+                        "$ref": "#/definitions/dto.Reaction"
+                    }
                 }
             }
         },
@@ -10719,6 +12626,30 @@ const docTemplate = `{
                     "maxLength": 1000,
                     "minLength": 2,
                     "example": "Thank you! It was a pleasure guiding your family."
+                }
+            }
+        },
+        "dto.ReportRequest": {
+            "type": "object",
+            "required": [
+                "reason"
+            ],
+            "properties": {
+                "note": {
+                    "type": "string",
+                    "maxLength": 500,
+                    "example": "Asked me to pay an advance by bKash outside the site."
+                },
+                "reason": {
+                    "type": "string",
+                    "enum": [
+                        "spam",
+                        "scam",
+                        "abuse",
+                        "off_platform_payment",
+                        "other"
+                    ],
+                    "example": "scam"
                 }
             }
         },
@@ -10838,6 +12769,25 @@ const docTemplate = `{
                 }
             }
         },
+        "dto.SendRequest": {
+            "type": "object",
+            "properties": {
+                "body": {
+                    "type": "string",
+                    "maxLength": 2000,
+                    "example": "Sure — here is my 3-day tour:"
+                },
+                "client_id": {
+                    "description": "Idempotency key generated by the client (offline queue / retries never duplicate a message).",
+                    "type": "string",
+                    "example": "5b1c6c2e-8a0e-4b8e-9c55-0b7d3f1a2c44"
+                },
+                "gig_id": {
+                    "type": "string",
+                    "example": "0193a0c4-9f7e-7c2a-a1d3-5f2b9c8e4d10"
+                }
+            }
+        },
         "dto.SessionResponse": {
             "type": "object",
             "properties": {
@@ -10935,6 +12885,11 @@ const docTemplate = `{
                 "longitude": {
                     "type": "number",
                     "example": 92.3233
+                },
+                "preview_video_id": {
+                    "description": "YouTube ID of the spot's first video (listings only) — played muted when the card is hovered.",
+                    "type": "string",
+                    "example": "vpWJjhLpjmU"
                 },
                 "rating_avg": {
                     "type": "number",
@@ -11042,6 +12997,11 @@ const docTemplate = `{
                 "longitude": {
                     "type": "number",
                     "example": 92.3233
+                },
+                "preview_video_id": {
+                    "description": "YouTube ID of the spot's first video (listings only) — played muted when the card is hovered.",
+                    "type": "string",
+                    "example": "vpWJjhLpjmU"
                 },
                 "rating_avg": {
                     "type": "number",
@@ -11197,6 +13157,43 @@ const docTemplate = `{
                 "with_gigs": {
                     "type": "integer",
                     "example": 18
+                }
+            }
+        },
+        "dto.StartRequest": {
+            "type": "object",
+            "required": [
+                "body"
+            ],
+            "properties": {
+                "body": {
+                    "type": "string",
+                    "maxLength": 2000,
+                    "example": "Hi! Are you free for a Sundarbans trip on 20–22 December for 2 people?"
+                },
+                "client_id": {
+                    "description": "Idempotency key generated by the client: re-sending the same key returns the stored message.",
+                    "type": "string",
+                    "example": "5b1c6c2e-8a0e-4b8e-9c55-0b7d3f1a2c44"
+                },
+                "guide_id": {
+                    "type": "string",
+                    "example": "01a21327-c3d7-7c01-b22a-c3a8758945b0"
+                },
+                "to": {
+                    "type": "string",
+                    "example": "01a21327-c3d7-7c01-b22a-c3a8758945b0"
+                }
+            }
+        },
+        "dto.StartResponse": {
+            "type": "object",
+            "properties": {
+                "conversation": {
+                    "$ref": "#/definitions/dto.Conversation"
+                },
+                "message": {
+                    "$ref": "#/definitions/dto.DMMessage"
                 }
             }
         },
@@ -12121,6 +14118,51 @@ const docTemplate = `{
                         "nature_wildlife",
                         "river_cruise"
                     ]
+                }
+            }
+        },
+        "dto.UsernameAvailability": {
+            "type": "object",
+            "properties": {
+                "available": {
+                    "type": "boolean",
+                    "example": false
+                },
+                "mine": {
+                    "type": "boolean",
+                    "example": false
+                },
+                "reason": {
+                    "description": "Why not: USERNAME_INVALID | USERNAME_RESERVED | USERNAME_TAKEN (empty when available or already mine).",
+                    "type": "string",
+                    "example": "USERNAME_TAKEN"
+                },
+                "suggestions": {
+                    "type": "array",
+                    "items": {
+                        "type": "string"
+                    },
+                    "example": [
+                        "johir1234",
+                        "johir_bd"
+                    ]
+                },
+                "username": {
+                    "type": "string",
+                    "example": "johir123"
+                }
+            }
+        },
+        "dto.UsernameRequest": {
+            "type": "object",
+            "required": [
+                "username"
+            ],
+            "properties": {
+                "username": {
+                    "type": "string",
+                    "maxLength": 21,
+                    "example": "johir123"
                 }
             }
         },

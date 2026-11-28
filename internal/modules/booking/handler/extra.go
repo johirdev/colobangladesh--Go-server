@@ -35,6 +35,28 @@ func (h *Handler) BookedDates(c *gin.Context) {
 	})
 }
 
+// GuideBookedDates godoc
+//
+//	@Summary		Booked dates of a guide (profile availability calendar)
+//	@Description	Days the guide is already booked (accepted tours of any gig). Default range: today → +6 months.
+//	@Description	No personal data.
+//	@Tags			14. Gigs · Public
+//	@Produce		json
+//	@Param			id		path		string					true	"Guide (user) ID"	format(uuid)
+//	@Param			query	query		dto.BookedDatesQuery	false	"Range"
+//	@Success		200		{object}	response.Body{data=dto.BookedDatesResponse}
+//	@Router			/guides/{id}/booked-dates [get]
+func (h *Handler) GuideBookedDates(c *gin.Context) {
+	withID(c, func(id uuid.UUID) {
+		var q dto.BookedDatesQuery
+		if !web.BindQuery(c, &q) {
+			return
+		}
+		res, err := h.svc.GuideBookedDates(c.Request.Context(), id, q)
+		reply(c, http.StatusOK, "", res, err)
+	})
+}
+
 // ================================================================== online payment
 
 // PayOnline godoc

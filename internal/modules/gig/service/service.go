@@ -275,7 +275,8 @@ func (s *Service) AdminSetQuota(ctx context.Context, adminID, guideID uuid.UUID,
 
 func filter(q dto.GigQuery, status string) domain.Filter {
 	f := domain.Filter{DistrictID: q.DistrictID, DivisionID: q.DivisionID, Language: q.Language, MinPrice: q.MinPrice,
-		MaxPrice: q.MaxPrice, Status: status, Params: q.Params}
+		MaxPrice: q.MaxPrice, MinHours: q.MinHours, MaxHours: q.MaxHours, GroupSize: q.GroupSize,
+		PricingType: q.PricingType, Status: status, Params: q.Params}
 	if id, err := uuid.Parse(q.SpotID); err == nil {
 		f.SpotID = id
 	}

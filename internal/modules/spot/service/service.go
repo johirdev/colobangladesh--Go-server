@@ -60,6 +60,7 @@ func (s *Service) list(ctx context.Context, q dto.SpotQuery, f domain.Filter) (r
 	}
 	return listing.Map(res, func(sp *domain.Spot) dto.SpotCard {
 		c := toCard(sp)
+		c.PreviewVideoID = sp.PreviewVideoID
 		if f.WithCounts {
 			ic, vc := sp.ImageCount, sp.VideoCount
 			c.ImageCount, c.VideoCount = &ic, &vc

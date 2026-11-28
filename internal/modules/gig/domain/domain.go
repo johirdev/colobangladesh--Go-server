@@ -152,14 +152,18 @@ type Quota struct {
 func (Quota) TableName() string { return "guide_gig_quotas" }
 
 type Filter struct {
-	GuideID    uuid.UUID
-	SpotID     uuid.UUID
-	DistrictID int
-	DivisionID int
-	Language   string
-	MinPrice   *int
-	MaxPrice   *int
-	Status     string // admin listing only
+	GuideID     uuid.UUID
+	SpotID      uuid.UUID
+	DistrictID  int
+	DivisionID  int
+	Language    string
+	MinPrice    *int
+	MaxPrice    *int
+	MinHours    *float64
+	MaxHours    *float64
+	GroupSize   int
+	PricingType string
+	Status      string // admin listing only
 	listing.Params
 }
 

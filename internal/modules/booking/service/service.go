@@ -208,6 +208,16 @@ func (s *Service) BookedDates(ctx context.Context, gigID uuid.UUID, q dto.Booked
 	if err != nil {
 		return nil, web.As(err, web.ErrNotFound, apperror.ErrNotFound)
 	}
+	out, err := s.GuideBookedDates(ctx, guideID, q)
+	if err != nil {
+		return nil, err
+	}
+	out.GigID, out.GuideID = gigID.String(), ""
+	return out, nil
+}
+
+// GuideBookedDates lists the days a guide is already booked (accepted tours of any gig) — public, no personal data.
+func (s *Service) GuideBookedDates(ctx context.Context, guideID uuid.UUID, q dto.BookedDatesQuery) (*dto.BookedDatesResponse, error) {
 	from, to := today(), today().AddDate(0, 6, 0)
 	if t, err := time.Parse(dateFmt, q.From); err == nil {
 		from = t
@@ -222,7 +232,7 @@ func (s *Service) BookedDates(ctx context.Context, gigID uuid.UUID, q dto.Booked
 	if err != nil {
 		return nil, err
 	}
-	out := &dto.BookedDatesResponse{GigID: gigID.String(), From: from.Format(dateFmt), To: to.Format(dateFmt),
+	out := &dto.BookedDatesResponse{GuideID: guideID.String(), From: from.Format(dateFmt), To: to.Format(dateFmt),
 		Ranges: []dto.BusyRange{}, Dates: []string{}}
 	seen := map[string]bool{}
 	for _, r := range busy {

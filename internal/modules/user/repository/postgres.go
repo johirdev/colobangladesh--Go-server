@@ -37,8 +37,50 @@ func (r *postgres) Tx(ctx context.Context, fn func(domain.Repository) error) err
 
 // ------------------------------------------------------------------ users
 
+// CreateUser inserts the account (with its profiles). Every account gets a unique username from its
+// name ("Johirul Islam" → @johirulislam48); a rare clash with a parallel sign-up is retried.
 func (r *postgres) CreateUser(ctx context.Context, u *domain.User) error {
-	return mapErr(r.q(ctx).Create(u).Error)
+	if u.Username != nil {
+		return mapErr(r.q(ctx).Create(u).Error)
+	}
+	name := ""
+	if u.Profile != nil {
+		name = u.Profile.FullName
+	}
+	base := domain.UsernameBase(name)
+	for attempt := 0; ; attempt++ {
+		cand := domain.UsernameCandidate(base, attempt)
+		if taken, err := r.UsernameExists(ctx, cand); err != nil {
+			return err
+		} else if taken {
+			continue
+		}
+		u.Username = &cand
+		err := r.q(ctx).Create(u).Error
+		// lost a race for this name (and it was the username, not the e-mail / phone): try another
+		if errors.Is(err, gorm.ErrDuplicatedKey) && attempt < 8 {
+			if taken, _ := r.UsernameExists(ctx, cand); taken {
+				u.Username = nil
+				continue
+			}
+		}
+		return mapErr(err)
+	}
+}
+
+func (r *postgres) UsernameExists(ctx context.Context, username string) (bool, error) {
+	var n int64
+	err := r.q(ctx).Unscoped().Model(&domain.User{}).Where("username = ?", username).Limit(1).Count(&n).Error
+	return n > 0, err
+}
+
+func (r *postgres) SetUsername(ctx context.Context, id uuid.UUID, username string) error {
+	err := r.q(ctx).Model(&domain.User{}).Where("id = ?", id).
+		Updates(map[string]any{"username": username, "updated_at": time.Now().UTC()}).Error
+	if errors.Is(err, gorm.ErrDuplicatedKey) {
+		return domain.ErrUsernameTaken
+	}
+	return err
 }
 
 func (r *postgres) findUser(ctx context.Context, where string, arg any) (*domain.User, error) {

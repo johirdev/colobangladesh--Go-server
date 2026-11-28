@@ -47,6 +47,13 @@ const (
 	EvMessagesRead   = "message:read"    // the other side read the chat
 	EvPlanUpdated    = "plan:updated"    // trip plan saved
 	EvAdminActivity  = "admin:activity"  // marketplace activity for admin dashboards
+	EvDMNew          = "dm:new"          // direct message (traveller <-> guide, before booking)
+	EvDMRead         = "dm:read"         // the other side read the conversation
+	EvDMTyping       = "dm:typing"       // the other side is typing (live only)
+	EvDMUpdated      = "dm:updated"      // conversation blocked / unblocked
+	EvDMEdited       = "dm:edited"       // a direct message's text was edited (full message)
+	EvDMReaction     = "dm:reaction"     // a direct message's reactions changed
+	EvPresence       = "presence"        // a chat contact came online / went offline
 )
 
 // UserRoom / RoleRoom name the rooms every socket joins.
@@ -131,9 +138,33 @@ type identity struct {
 
 // Server is the Socket.IO endpoint.
 type Server struct {
-	io      *socket.Server
-	rdb     *redis.Client
-	handler http.Handler
+	io         *socket.Server
+	rdb        *redis.Client
+	handler    http.Handler
+	onPresence PresenceHook
+}
+
+// PresenceHook is told when a user's first socket opens (online) or last socket closes (offline).
+// It runs in its own goroutine, so it may do I/O.
+type PresenceHook func(ctx context.Context, userID uuid.UUID, online bool)
+
+// OnPresence registers the hook (set once at start-up, before Run).
+func (s *Server) OnPresence(h PresenceHook) { s.onPresence = h }
+
+func (s *Server) firePresence(uid uuid.UUID, online bool) {
+	if s.onPresence == nil {
+		return
+	}
+	go func() {
+		ctx, cancel := context.WithTimeout(context.Background(), 5*time.Second)
+		defer cancel()
+		defer func() {
+			if r := recover(); r != nil {
+				slog.Error("realtime: presence hook panic", "err", r)
+			}
+		}()
+		s.onPresence(ctx, uid, online)
+	}()
 }
 
 // NewServer builds the Socket.IO server. origins = CORS_ORIGINS (browsers allowed to connect).
@@ -178,6 +209,21 @@ func NewServer(rdb *redis.Client, origins []string) *Server {
 		}
 		c.Join(socket.Room(UserRoom(id.UserID)), socket.Room(RoleRoom(id.Role)))
 		_ = c.Emit("ready", map[string]any{"user_id": id.UserID.String(), "role": id.Role})
+
+		// presence heartbeat while this socket is open; contacts hear "online" on the first socket
+		wasOnline := Presences(context.Background(), rdb, []uuid.UUID{id.UserID})[id.UserID].Online
+		if first := connOpened(rdb, id.UserID); first || !wasOnline {
+			s.firePresence(id.UserID, true)
+		}
+		stop := make(chan struct{})
+		go s.heartbeat(id.UserID, stop)
+		_ = c.On("disconnect", func(...any) {
+			close(stop)
+			touch(rdb, id.UserID) // last seen = now
+			if connClosed(rdb, id.UserID) {
+				s.firePresence(id.UserID, false)
+			}
+		})
 	})
 
 	s.handler = io.ServeHandler(opts)
@@ -228,6 +274,110 @@ func (s *Server) dispatch(payload string) {
 		rooms = append(rooms, socket.Room(r))
 	}
 	_ = s.io.To(rooms...).Emit(e.Event, data)
+}
+
+// ------------------------------------------------------------------ presence
+//
+// Every open socket refreshes its user's score (unix seconds) in the sorted set rt:presence
+// every presenceBeat. A user is online while the score is newer than presenceWindow — so several
+// tabs / API instances need no counting, and a crashed instance's users go offline by themselves.
+// The score doubles as "last seen".
+
+const (
+	presenceKey    = "rt:presence"
+	presenceBeat   = 30 * time.Second
+	presenceWindow = 70 * time.Second
+)
+
+func touch(rdb *redis.Client, uid uuid.UUID) {
+	ctx, cancel := context.WithTimeout(context.Background(), 2*time.Second)
+	defer cancel()
+	_ = rdb.ZAdd(ctx, presenceKey, redis.Z{Score: float64(time.Now().Unix()), Member: uid.String()}).Err()
+}
+
+func (s *Server) heartbeat(uid uuid.UUID, stop <-chan struct{}) {
+	touch(s.rdb, uid)
+	t := time.NewTicker(presenceBeat)
+	defer t.Stop()
+	for {
+		select {
+		case <-stop:
+			return
+		case <-t.C:
+			touch(s.rdb, uid)
+			ctx, cancel := context.WithTimeout(context.Background(), 2*time.Second)
+			_ = s.rdb.Expire(ctx, connKey(uid), connTTL).Err()
+			cancel()
+		}
+	}
+}
+
+// Open sockets per user (all tabs, all API instances), so "online" / "offline" is announced only
+// when the first socket opens / the last one closes. The key expires by itself if an instance
+// crashes without closing its sockets (heartbeats keep it alive otherwise).
+const connTTL = 2 * presenceWindow
+
+func connKey(uid uuid.UUID) string { return "rt:conns:" + uid.String() }
+
+// connOpened counts a new socket; true = it is the user's only one.
+func connOpened(rdb *redis.Client, uid uuid.UUID) bool {
+	ctx, cancel := context.WithTimeout(context.Background(), 2*time.Second)
+	defer cancel()
+	pipe := rdb.TxPipeline()
+	n := pipe.Incr(ctx, connKey(uid))
+	pipe.Expire(ctx, connKey(uid), connTTL)
+	if _, err := pipe.Exec(ctx); err != nil {
+		return false
+	}
+	return n.Val() == 1
+}
+
+// connClosed uncounts a socket; true = the user has no sockets left.
+func connClosed(rdb *redis.Client, uid uuid.UUID) bool {
+	ctx, cancel := context.WithTimeout(context.Background(), 2*time.Second)
+	defer cancel()
+	n, err := rdb.Decr(ctx, connKey(uid)).Result()
+	if err != nil {
+		return false
+	}
+	if n <= 0 {
+		_ = rdb.Del(ctx, connKey(uid)).Err()
+		return true
+	}
+	return false
+}
+
+// Presence is one user's online status.
+type Presence struct {
+	Online   bool
+	LastSeen *time.Time // nil = never connected (or forgotten)
+}
+
+// Presences reads the online status of users (missing ids = offline, never seen).
+func Presences(ctx context.Context, rdb *redis.Client, ids []uuid.UUID) map[uuid.UUID]Presence {
+	out := make(map[uuid.UUID]Presence, len(ids))
+	if rdb == nil || len(ids) == 0 {
+		return out
+	}
+	members := make([]string, len(ids))
+	for i, id := range ids {
+		members[i] = id.String()
+	}
+	ctx, cancel := context.WithTimeout(ctx, 2*time.Second)
+	defer cancel()
+	scores, err := rdb.ZMScore(ctx, presenceKey, members...).Result()
+	if err != nil {
+		return out
+	}
+	cut := time.Now().Add(-presenceWindow)
+	for i, sc := range scores {
+		if sc == 0 {
+			continue
+		}
+		t := time.Unix(int64(sc), 0).UTC()
+		out[ids[i]] = Presence{Online: t.After(cut), LastSeen: &t}
+	}
+	return out
 }
 
 // Close disconnects every socket.

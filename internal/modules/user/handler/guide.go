@@ -64,6 +64,52 @@ func (h *Handler) SetAvailability(c *gin.Context) {
 	response.OK(c, http.StatusOK, "availability updated", res)
 }
 
+// UploadGuideCover godoc
+//
+//	@Summary		Upload my cover photo
+//	@Description	multipart/form-data with field `cover`. JPEG, PNG or WEBP, max MAX_UPLOAD_SIZE_MB, min 300px
+//	@Description	on the short side. Crop it to 2:1 on the client (banner on guide cards and the public
+//	@Description	profile). Replaces the previous photo.
+//	@Tags			6. Guide · My guide profile & KYC
+//	@Accept			multipart/form-data
+//	@Produce		json
+//	@Security		BearerAuth
+//	@Param			cover	formData	file	true	"Image file"
+//	@Success		200		{object}	response.Body{data=dto.MeResponse}
+//	@Failure		422		{object}	response.ErrorResponse	"VALIDATION_ERROR"
+//	@Failure		503		{object}	response.ErrorResponse	"UPLOAD_UNAVAILABLE"
+//	@Router			/guides/me/cover [put]
+func (h *Handler) UploadGuideCover(c *gin.Context) {
+	fh, err := c.FormFile("cover")
+	if err != nil {
+		response.Fail(c, fileRequired("cover"))
+		return
+	}
+	res, err := h.svc.UploadGuideCover(c.Request.Context(), uid(c), fh)
+	if err != nil {
+		response.Fail(c, err)
+		return
+	}
+	response.OK(c, http.StatusOK, "cover updated", res)
+}
+
+// DeleteGuideCover godoc
+//
+//	@Summary	Remove my cover photo (default cover is shown)
+//	@Tags		6. Guide · My guide profile & KYC
+//	@Produce	json
+//	@Security	BearerAuth
+//	@Success	200	{object}	response.Body{data=dto.MeResponse}
+//	@Router		/guides/me/cover [delete]
+func (h *Handler) DeleteGuideCover(c *gin.Context) {
+	res, err := h.svc.DeleteGuideCover(c.Request.Context(), uid(c))
+	if err != nil {
+		response.Fail(c, err)
+		return
+	}
+	response.OK(c, http.StatusOK, "cover removed", res)
+}
+
 // SubmitVerification godoc
 //
 //	@Summary		Submit identity verification (NID + selfie)

@@ -151,7 +151,12 @@ var ListSpec = listing.Spec{
 	},
 	DefaultSort: "rating",
 	Tiebreak:    "guide_gigs.id",
-	Search:      []string{"guide_gigs.title"},
+	Search: []string{
+		"guide_gigs.title",
+		"guide_gigs.description",
+		// guide name or @username
+		"guide_gigs.guide_id IN (SELECT p.user_id FROM user_profiles p JOIN users u ON u.id = p.user_id WHERE p.full_name ILIKE ? OR u.username::text ILIKE ?)",
+	},
 }
 
 func (r *postgres) list(db *gorm.DB, f domain.Filter) (listing.Result[domain.Gig], error) {
@@ -163,6 +168,10 @@ func (r *postgres) list(db *gorm.DB, f domain.Filter) (listing.Result[domain.Gig
 		Has("guide_gigs.languages", f.Language).
 		Gte("guide_gigs.price", f.MinPrice).
 		Lte("guide_gigs.price", f.MaxPrice).
+		Gte("guide_gigs.duration_hours", f.MinHours).
+		Lte("guide_gigs.duration_hours", f.MaxHours).
+		Gte("guide_gigs.max_group_size", f.GroupSize).
+		Eq("guide_gigs.pricing_type", f.PricingType).
 		Eq("guide_gigs.status", f.Status)
 	return listing.Find[domain.Gig](q, f.Params, ListSpec, r.withRefs)
 }

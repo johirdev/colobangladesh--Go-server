@@ -64,6 +64,7 @@ func New(d *shared.Deps) (*Module, error) {
 		Storage:  files,
 		Identity: oauthAdapter{d.OAuth},
 		Notify:   notifier(d),
+		Redis:    d.Redis,
 	})
 	return &Module{Service: svc, h: handler.New(svc), d: d}, nil
 }
@@ -125,9 +126,13 @@ func (m *Module) Routes(rg *gin.RouterGroup) {
 		a.POST("/logout-all", auth, h.LogoutAll)
 	}
 
+	usernameLimit := middleware.RateLimit(d.Limiter, "username", 60, time.Minute, middleware.ByUserOrIP)
+	rg.GET("/users/username-available", middleware.NoStore(), auth, usernameLimit, h.UsernameAvailable)
+
 	me := rg.Group("/users/me", middleware.NoStore(), auth)
 	{
 		me.GET("", h.GetMe)
+		me.PUT("/username", usernameLimit, h.ChangeUsername)
 		me.DELETE("", sensitive, h.DeleteAccount)
 		me.PATCH("/profile", h.UpdateProfile)
 		me.PUT("/avatar", uploadLimit, h.UploadAvatar)
@@ -149,6 +154,8 @@ func (m *Module) Routes(rg *gin.RouterGroup) {
 
 		mine := g.Group("/me", middleware.NoStore(), auth, middleware.RequireRole(string(domain.RoleGuide)))
 		mine.PUT("/profile", h.UpsertGuideProfile)
+		mine.PUT("/cover", uploadLimit, h.UploadGuideCover)
+		mine.DELETE("/cover", h.DeleteGuideCover)
 		mine.PATCH("/availability", h.SetAvailability)
 		mine.POST("/verification", uploadLimit, h.SubmitVerification)
 		mine.GET("/verification", h.GetMyVerification)

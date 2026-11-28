@@ -48,6 +48,10 @@ type Repository interface {
 	FindUserByPhone(ctx context.Context, phone string) (*User, error)
 	EmailExists(ctx context.Context, email string) (bool, error)
 	PhoneExists(ctx context.Context, phone string) (bool, error)
+	// UsernameExists: someone (also a deleted account) has the username, case-insensitively.
+	UsernameExists(ctx context.Context, username string) (bool, error)
+	// SetUsername changes the user's handle (ErrUsernameTaken when someone has it).
+	SetUsername(ctx context.Context, id uuid.UUID, username string) error
 	UpdateUser(ctx context.Context, id uuid.UUID, fields map[string]any) error
 	BumpTokenVersion(ctx context.Context, id uuid.UUID) (int, error)
 	SoftDeleteUser(ctx context.Context, id uuid.UUID) error

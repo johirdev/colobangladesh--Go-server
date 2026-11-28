@@ -1,6 +1,7 @@
 package service
 
 import (
+	"cholobangladesh-server/internal/platform/realtime"
 	"cholobangladesh-server/internal/shared"
 	"cholobangladesh-server/pkg/listing"
 	"context"
@@ -76,6 +77,69 @@ func (s *Service) SetAvailability(ctx context.Context, userID uuid.UUID, availab
 		return nil, err
 	}
 	return s.GetMe(ctx, userID)
+}
+
+// UploadGuideCover stores a new cover photo (public; the client already cropped it to 2:1)
+// The previous photo is removed from storage.
+func (s *Service) UploadGuideCover(ctx context.Context, userID uuid.UUID, fh *multipart.FileHeader) (*dto.MeResponse, error) {
+	if s.Storage == nil {
+		return nil, domain.ErrStorageUnavailable
+	}
+	u, err := s.loadGuide(ctx, userID)
+	if err != nil {
+		return nil, err
+	}
+	img, err := imageutil.Read(fh, s.cfg.MaxUploadBytes, 300)
+	if err != nil {
+		if ae, ok := apperror.As(err); ok {
+			return nil, validation.Field("cover", "image", ae.Message)
+		}
+		return nil, err
+	}
+	// always store the Facebook cover size (1640×624 JPEG, small file), whatever was uploaded
+	img, err = imageutil.Fit(img, imageutil.CoverWidth, imageutil.CoverHeight, imageutil.CoverQuality)
+	if err != nil {
+		if ae, ok := apperror.As(err); ok {
+			return nil, validation.Field("cover", "image", ae.Message)
+		}
+		return nil, err
+	}
+	// a fresh public id per upload so CDN caches never serve the old cover
+	up, err := s.Storage.UploadPublic(ctx, img.Data, "guide-covers", userID.String()+"_"+newID().String()[:8])
+	if err != nil {
+		slog.Error("guide cover upload failed", "err", err)
+		return nil, domain.ErrStorageUnavailable
+	}
+	if err := s.Repo.UpdateGuideProfile(ctx, userID, map[string]any{
+		"cover_url": up.URL, "cover_public_id": up.PublicID,
+	}); err != nil {
+		return nil, err
+	}
+	s.dropOldCover(u.GuideProfile)
+	return s.GetMe(ctx, userID)
+}
+
+// DeleteGuideCover removes the cover photo (the client then shows its default cover).
+func (s *Service) DeleteGuideCover(ctx context.Context, userID uuid.UUID) (*dto.MeResponse, error) {
+	u, err := s.loadGuide(ctx, userID)
+	if err != nil {
+		return nil, err
+	}
+	if err := s.Repo.UpdateGuideProfile(ctx, userID, map[string]any{
+		"cover_url": nil, "cover_public_id": nil,
+	}); err != nil {
+		return nil, err
+	}
+	s.dropOldCover(u.GuideProfile)
+	return s.GetMe(ctx, userID)
+}
+
+func (s *Service) dropOldCover(g *domain.GuideProfile) {
+	if g == nil || g.CoverPublicID == nil || *g.CoverPublicID == "" || s.Storage == nil {
+		return
+	}
+	pid := *g.CoverPublicID
+	s.async("delete_guide_cover", func(ctx context.Context) error { return s.Storage.Delete(ctx, pid, false) })
 }
 
 type KYCInput struct {
@@ -199,7 +263,38 @@ func (s *Service) SearchGuides(ctx context.Context, q dto.GuideSearchQuery) (res
 		return response.Page[dto.PublicGuideResponse]{}, err
 	}
 	// The JOINs guarantee both profiles exist, so every row maps.
-	return listing.Map(res, func(u *domain.User) dto.PublicGuideResponse { return toPublicGuide(u, false) }), nil
+	page := listing.Map(res, func(u *domain.User) dto.PublicGuideResponse { return toPublicGuide(u, false) })
+	s.applyPresence(ctx, page.Items)
+	return page, nil
+}
+
+// applyPresence fills online / last_seen_at for a page of guides with ONE Redis read.
+// last_seen_at = the newer of the last socket activity and the last sign-in (already set).
+func (s *Service) applyPresence(ctx context.Context, items []dto.PublicGuideResponse) {
+	if s.Redis == nil || len(items) == 0 {
+		return
+	}
+	ids := make([]uuid.UUID, 0, len(items))
+	for _, it := range items {
+		if id, err := uuid.Parse(it.ID); err == nil {
+			ids = append(ids, id)
+		}
+	}
+	pres := realtime.Presences(ctx, s.Redis, ids)
+	for i := range items {
+		id, err := uuid.Parse(items[i].ID)
+		if err != nil {
+			continue
+		}
+		p, ok := pres[id]
+		if !ok {
+			continue
+		}
+		items[i].Online = p.Online
+		if p.LastSeen != nil && (items[i].LastSeenAt == nil || p.LastSeen.After(*items[i].LastSeenAt)) {
+			items[i].LastSeenAt = p.LastSeen
+		}
+	}
 }
 
 func (s *Service) GetPublicGuide(ctx context.Context, id uuid.UUID) (*dto.PublicGuideResponse, error) {
@@ -212,7 +307,9 @@ func (s *Service) GetPublicGuide(ctx context.Context, id uuid.UUID) (*dto.Public
 		return nil, domain.ErrGuideNotFound
 	}
 	r := toPublicGuide(u, true)
-	return &r, nil
+	one := []dto.PublicGuideResponse{r}
+	s.applyPresence(ctx, one)
+	return &one[0], nil
 }
 
 func (s *Service) GuideOptions() dto.GuideOptionsResponse {

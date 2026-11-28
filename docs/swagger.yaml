@@ -262,6 +262,9 @@ definitions:
       gig_id:
         example: 0193a0c4-9f7e-7c2a-a1d3-5f2b9c8e4d10
         type: string
+      guide_id:
+        example: 01a21327-c3d7-7c01-b22a-c3a8758945b0
+        type: string
       ranges:
         items:
           $ref: '#/definitions/dto.BusyRange'
@@ -617,6 +620,49 @@ definitions:
         example: "+8801711000001"
         type: string
     type: object
+  dto.Conversation:
+    properties:
+      as:
+        description: My side of the conversation.
+        enum:
+        - traveller
+        - guide
+        example: traveller
+        type: string
+      blocked:
+        description: Blocked by either side; BlockedByMe tells who can unblock.
+        example: false
+        type: boolean
+      blocked_by_me:
+        example: false
+        type: boolean
+      contacts_shared:
+        description: Contact details are visible only after a booking between the
+          two is accepted.
+        example: false
+        type: boolean
+      created_at:
+        type: string
+      id:
+        example: 0193a0c4-9f7e-7c2a-a1d3-5f2b9c8e4d11
+        type: string
+      last_message:
+        $ref: '#/definitions/dto.LastMessage'
+      other:
+        $ref: '#/definitions/dto.DMPerson'
+      unread:
+        example: 2
+        type: integer
+    type: object
+  dto.ConversationPage:
+    properties:
+      items:
+        items:
+          $ref: '#/definitions/dto.Conversation'
+        type: array
+      meta:
+        $ref: '#/definitions/response.PageMeta'
+    type: object
   dto.CreateBookingRequest:
     properties:
       contact_phone:
@@ -858,6 +904,87 @@ definitions:
     - title
     - upazila_ids
     type: object
+  dto.DMMessage:
+    properties:
+      body:
+        example: Hi! Are you free on 20 December?
+        type: string
+      client_id:
+        type: string
+      conversation_id:
+        example: 0193a0c4-9f7e-7c2a-a1d3-5f2b9c8e4d11
+        type: string
+      created_at:
+        type: string
+      edited_at:
+        description: Set when the sender edited the text.
+        type: string
+      gig:
+        $ref: '#/definitions/dto.GigCard'
+      id:
+        example: 0193a0c4-9f7e-7c2a-a1d3-5f2b9c8e4d10
+        type: string
+      kind:
+        enum:
+        - text
+        - gig
+        example: text
+        type: string
+      masked:
+        description: Contact details in the text were hidden (no accepted booking
+          between the two yet).
+        example: false
+        type: boolean
+      mine:
+        example: true
+        type: boolean
+      reactions:
+        items:
+          $ref: '#/definitions/dto.Reaction'
+        type: array
+      read_at:
+        type: string
+      sender_id:
+        example: 0193a0c4-9f7e-7c2a-a1d3-5f2b9c8e4d12
+        type: string
+    type: object
+  dto.DMPerson:
+    properties:
+      avatar_url:
+        type: string
+      full_name:
+        example: Rahim Uddin
+        type: string
+      id:
+        example: 01a21327-c3d7-7c01-b22a-c3a8758945b0
+        type: string
+      last_seen_at:
+        type: string
+      online:
+        example: true
+        type: boolean
+      role:
+        example: guide
+        type: string
+      username:
+        example: rahim.guide
+        type: string
+    type: object
+  dto.DMUnread:
+    properties:
+      conversations:
+        additionalProperties:
+          format: int64
+          type: integer
+        type: object
+      people:
+        description: 'People: how many people sent the unread messages (one per conversation).'
+        example: 2
+        type: integer
+      total:
+        example: 3
+        type: integer
+    type: object
   dto.DeleteAccountRequest:
     properties:
       confirm:
@@ -869,6 +996,27 @@ definitions:
         type: string
     required:
     - confirm
+    type: object
+  dto.DeleteRequest:
+    properties:
+      ids:
+        example:
+        - 0193a0c4-9f7e-7c2a-a1d3-5f2b9c8e4d11
+        items:
+          type: string
+        maxItems: 100
+        minItems: 1
+        type: array
+    required:
+    - ids
+    type: object
+  dto.DeleteResponse:
+    properties:
+      deleted:
+        description: How many conversations were removed (ids that are not yours are
+          ignored).
+        example: 3
+        type: integer
     type: object
   dto.DistrictPatch:
     properties:
@@ -1093,6 +1241,15 @@ definitions:
         example: chattogram
         type: string
     type: object
+  dto.EditRequest:
+    properties:
+      body:
+        example: Sure — I'm free on 21 December too.
+        maxLength: 2000
+        type: string
+    required:
+    - body
+    type: object
   dto.EmailOTPRequest:
     properties:
       email:
@@ -1235,6 +1392,45 @@ definitions:
         example: chattogram
         type: string
     type: object
+  dto.GigCard:
+    properties:
+      available:
+        description: false when the gig was paused / removed after it was shared.
+        example: true
+        type: boolean
+      cover_image_url:
+        type: string
+      currency:
+        example: BDT
+        type: string
+      duration_hours:
+        example: 48
+        type: number
+      id:
+        example: 0193a0c4-9f7e-7c2a-a1d3-5f2b9c8e4d10
+        type: string
+      max_group_size:
+        example: 8
+        type: integer
+      price:
+        example: 6000
+        type: integer
+      pricing_type:
+        example: per_group
+        type: string
+      rating_avg:
+        example: 4.9
+        type: number
+      rating_count:
+        example: 12
+        type: integer
+      spot_title:
+        example: Sundarbans
+        type: string
+      title:
+        example: 3-day Sundarbans boat safari
+        type: string
+    type: object
   dto.GigPage:
     properties:
       items:
@@ -1375,6 +1571,11 @@ definitions:
       about:
         example: I have been guiding travellers...
         type: string
+      cover_url:
+        description: Uploaded cover photo (2:1). Null → the client shows its default
+          cover.
+        example: https://res.cloudinary.com/demo/image/upload/v1/guide-covers/x.jpg
+        type: string
       currency:
         example: BDT
         type: string
@@ -1475,6 +1676,29 @@ definitions:
       verified:
         example: true
         type: boolean
+    type: object
+  dto.GuideStatus:
+    properties:
+      avg_response_minutes:
+        description: Average minutes to the first reply (last 90 days); null when
+          there is no data yet.
+        example: 45
+        type: integer
+      guide_id:
+        example: 01a21327-c3d7-7c01-b22a-c3a8758945b0
+        type: string
+      last_seen_at:
+        type: string
+      last_tour_at:
+        type: string
+      online:
+        example: true
+        type: boolean
+      response_rate:
+        description: '% of travellers'' conversations answered (last 90 days); null
+          when there is no data yet.'
+        example: 100
+        type: integer
     type: object
   dto.IdentifierOTPRequest:
     properties:
@@ -1587,6 +1811,20 @@ definitions:
     required:
     - date
     - title
+    type: object
+  dto.LastMessage:
+    properties:
+      body:
+        example: Hi! Are you free on 20 December?
+        type: string
+      created_at:
+        type: string
+      kind:
+        example: text
+        type: string
+      mine:
+        example: false
+        type: boolean
     type: object
   dto.LoginRequest:
     properties:
@@ -1702,6 +1940,9 @@ definitions:
         - suspended
         - deleted
         example: active
+        type: string
+      username:
+        example: johir123
         type: string
     type: object
   dto.MessageRequest:
@@ -2048,6 +2289,33 @@ definitions:
         example: 8N7A6B5C4D
         type: string
     type: object
+  dto.PersonHit:
+    properties:
+      avatar_url:
+        type: string
+      city:
+        example: Khulna
+        type: string
+      conversation_id:
+        type: string
+      full_name:
+        example: Rahim Uddin
+        type: string
+      id:
+        example: 01a21327-c3d7-7c01-b22a-c3a8758945b0
+        type: string
+      last_seen_at:
+        type: string
+      online:
+        example: true
+        type: boolean
+      role:
+        example: guide
+        type: string
+      username:
+        example: rahim.guide
+        type: string
+    type: object
   dto.PersonRef:
     properties:
       avatar_url:
@@ -2087,6 +2355,63 @@ definitions:
     required:
     - otp
     - phone
+    type: object
+  dto.Profile:
+    properties:
+      avatar_url:
+        type: string
+      bio:
+        example: Backpacker, tea lover.
+        type: string
+      city:
+        example: New York
+        type: string
+      country_code:
+        example: US
+        type: string
+      email_verified:
+        description: Verified e-mail / phone (the values themselves stay private).
+        example: true
+        type: boolean
+      full_name:
+        example: John Carter
+        type: string
+      id:
+        example: 01a21325-78e2-7e9f-98d1-50c0294f58fa
+        type: string
+      language:
+        example: en
+        type: string
+      last_seen_at:
+        type: string
+      member_since:
+        type: string
+      online:
+        example: false
+        type: boolean
+      phone_verified:
+        example: false
+        type: boolean
+      reviews_written:
+        example: 2
+        type: integer
+      role:
+        enum:
+        - user
+        - guide
+        example: user
+        type: string
+      tours_with_me:
+        description: Completed tours between me and this person.
+        example: 1
+        type: integer
+      trips_completed:
+        description: 'As a traveller: completed trips and reviews written on CholoBangladesh.'
+        example: 3
+        type: integer
+      username:
+        example: john.carter
+        type: string
     type: object
   dto.ProfileResponse:
     properties:
@@ -2129,6 +2454,9 @@ definitions:
       city:
         example: Khulna
         type: string
+      cover_url:
+        example: https://res.cloudinary.com/demo/image/upload/v1/guide-covers/x.jpg
+        type: string
       currency:
         example: BDT
         type: string
@@ -2163,11 +2491,18 @@ definitions:
         items:
           type: string
         type: array
+      last_seen_at:
+        type: string
       max_group_size:
         example: 8
         type: integer
       member_since:
         type: string
+      online:
+        description: 'Live presence: online now, else when they were last active (socket
+          or sign-in).'
+        example: false
+        type: boolean
       rating_avg:
         example: 4.8
         type: number
@@ -2190,6 +2525,9 @@ definitions:
       total_tours:
         example: 52
         type: integer
+      username:
+        example: rahim.guide
+        type: string
       verified_at:
         type: string
     type: object
@@ -2217,6 +2555,38 @@ definitions:
       used:
         example: 5
         type: integer
+    type: object
+  dto.ReactRequest:
+    properties:
+      emoji:
+        example: "\U0001F44D"
+        maxLength: 16
+        type: string
+    required:
+    - emoji
+    type: object
+  dto.Reaction:
+    properties:
+      emoji:
+        example: "\U0001F44D"
+        type: string
+      mine:
+        example: false
+        type: boolean
+      user_id:
+        example: 0193a0c4-9f7e-7c2a-a1d3-5f2b9c8e4d12
+        type: string
+    type: object
+  dto.ReactionUpdate:
+    properties:
+      conversation_id:
+        type: string
+      message_id:
+        type: string
+      reactions:
+        items:
+          $ref: '#/definitions/dto.Reaction'
+        type: array
     type: object
   dto.ReasonRequest:
     properties:
@@ -2254,6 +2624,24 @@ definitions:
         type: string
     required:
     - reply
+    type: object
+  dto.ReportRequest:
+    properties:
+      note:
+        example: Asked me to pay an advance by bKash outside the site.
+        maxLength: 500
+        type: string
+      reason:
+        enum:
+        - spam
+        - scam
+        - abuse
+        - off_platform_payment
+        - other
+        example: scam
+        type: string
+    required:
+    - reason
     type: object
   dto.ResetPasswordRequest:
     properties:
@@ -2336,6 +2724,21 @@ definitions:
         example: 0193a0c4-9f7e-7c2a-a1d3-5f2b9c8e4d10
         type: string
     type: object
+  dto.SendRequest:
+    properties:
+      body:
+        example: 'Sure — here is my 3-day tour:'
+        maxLength: 2000
+        type: string
+      client_id:
+        description: Idempotency key generated by the client (offline queue / retries
+          never duplicate a message).
+        example: 5b1c6c2e-8a0e-4b8e-9c55-0b7d3f1a2c44
+        type: string
+      gig_id:
+        example: 0193a0c4-9f7e-7c2a-a1d3-5f2b9c8e4d10
+        type: string
+    type: object
   dto.SessionResponse:
     properties:
       created_at:
@@ -2407,6 +2810,11 @@ definitions:
       longitude:
         example: 92.3233
         type: number
+      preview_video_id:
+        description: YouTube ID of the spot's first video (listings only) — played
+          muted when the card is hovered.
+        example: vpWJjhLpjmU
+        type: string
       rating_avg:
         example: 4.8
         type: number
@@ -2484,6 +2892,11 @@ definitions:
       longitude:
         example: 92.3233
         type: number
+      preview_video_id:
+        description: YouTube ID of the spot's first video (listings only) — played
+          muted when the card is hovered.
+        example: vpWJjhLpjmU
+        type: string
       rating_avg:
         example: 4.8
         type: number
@@ -2595,6 +3008,33 @@ definitions:
       with_gigs:
         example: 18
         type: integer
+    type: object
+  dto.StartRequest:
+    properties:
+      body:
+        example: Hi! Are you free for a Sundarbans trip on 20–22 December for 2 people?
+        maxLength: 2000
+        type: string
+      client_id:
+        description: 'Idempotency key generated by the client: re-sending the same
+          key returns the stored message.'
+        example: 5b1c6c2e-8a0e-4b8e-9c55-0b7d3f1a2c44
+        type: string
+      guide_id:
+        example: 01a21327-c3d7-7c01-b22a-c3a8758945b0
+        type: string
+      to:
+        example: 01a21327-c3d7-7c01-b22a-c3a8758945b0
+        type: string
+    required:
+    - body
+    type: object
+  dto.StartResponse:
+    properties:
+      conversation:
+        $ref: '#/definitions/dto.Conversation'
+      message:
+        $ref: '#/definitions/dto.DMMessage'
     type: object
   dto.SubmitPaymentRequest:
     properties:
@@ -3288,6 +3728,39 @@ definitions:
     - max_group_size
     - service_areas
     type: object
+  dto.UsernameAvailability:
+    properties:
+      available:
+        example: false
+        type: boolean
+      mine:
+        example: false
+        type: boolean
+      reason:
+        description: 'Why not: USERNAME_INVALID | USERNAME_RESERVED | USERNAME_TAKEN
+          (empty when available or already mine).'
+        example: USERNAME_TAKEN
+        type: string
+      suggestions:
+        example:
+        - johir1234
+        - johir_bd
+        items:
+          type: string
+        type: array
+      username:
+        example: johir123
+        type: string
+    type: object
+  dto.UsernameRequest:
+    properties:
+      username:
+        example: johir123
+        maxLength: 21
+        type: string
+    required:
+    - username
+    type: object
   dto.VerificationStatusResponse:
     properties:
       id:
@@ -3769,6 +4242,13 @@ paths:
         minimum: 1
         name: division_id
         type: integer
+      - description: Party size — only tours that take at least this many people.
+        example: 4
+        in: query
+        maximum: 100
+        minimum: 1
+        name: group_size
+        type: integer
       - example: ""
         in: query
         name: guide_id
@@ -3777,16 +4257,33 @@ paths:
         in: query
         name: language
         type: string
+      - example: 8
+        in: query
+        name: max_hours
+        type: number
       - example: 10000
         in: query
         minimum: 0
         name: max_price
         type: integer
+      - description: 'Tour length in hours (inclusive): 1–8 = half/full day, 24+ =
+          multi-day.'
+        example: 1
+        in: query
+        name: min_hours
+        type: number
       - example: 500
         in: query
         minimum: 0
         name: min_price
         type: integer
+      - enum:
+        - per_person
+        - per_group
+        example: per_person
+        in: query
+        name: pricing_type
+        type: string
       - example: ""
         in: query
         name: spot_id
@@ -5942,6 +6439,610 @@ paths:
       summary: My bookings (tourist)
       tags:
       - 15. Bookings
+  /conversations:
+    get:
+      parameters:
+      - example: false
+        in: query
+        name: unread
+        type: boolean
+      produces:
+      - application/json
+      responses:
+        "200":
+          description: OK
+          schema:
+            allOf:
+            - $ref: '#/definitions/response.Body'
+            - properties:
+                data:
+                  $ref: '#/definitions/dto.ConversationPage'
+              type: object
+      security:
+      - BearerAuth: []
+      summary: My conversations (inbox)
+      tags:
+      - 20. Messages
+    post:
+      consumes:
+      - application/json
+      description: |-
+        A traveller writes to a guide (from the guide's profile or the people search), or a guide
+        writes to a traveller found by @username. Pass the person in `to` (`guide_id` still works
+        for travellers). Creates the conversation the first time, then reuses it. Whoever starts can
+        send 5 messages until the other side replies. Both sides receive `dm:new` over Socket.IO.
+      parameters:
+      - description: Guide + first message
+        in: body
+        name: body
+        required: true
+        schema:
+          $ref: '#/definitions/dto.StartRequest'
+      produces:
+      - application/json
+      responses:
+        "201":
+          description: Created
+          schema:
+            allOf:
+            - $ref: '#/definitions/response.Body'
+            - properties:
+                data:
+                  $ref: '#/definitions/dto.StartResponse'
+              type: object
+        "404":
+          description: GUIDE_NOT_FOUND
+          schema:
+            $ref: '#/definitions/response.ErrorResponse'
+        "422":
+          description: CANNOT_MESSAGE_SELF | EMPTY_MESSAGE
+          schema:
+            $ref: '#/definitions/response.ErrorResponse'
+      security:
+      - BearerAuth: []
+      summary: Start a chat ("Contact me" / message by @username)
+      tags:
+      - 20. Messages
+  /conversations/{id}:
+    get:
+      parameters:
+      - description: Conversation ID
+        format: uuid
+        in: path
+        name: id
+        required: true
+        type: string
+      produces:
+      - application/json
+      responses:
+        "200":
+          description: OK
+          schema:
+            allOf:
+            - $ref: '#/definitions/response.Body'
+            - properties:
+                data:
+                  $ref: '#/definitions/dto.Conversation'
+              type: object
+        "404":
+          description: CONVERSATION_NOT_FOUND
+          schema:
+            $ref: '#/definitions/response.ErrorResponse'
+      security:
+      - BearerAuth: []
+      summary: One conversation
+      tags:
+      - 20. Messages
+  /conversations/{id}/block:
+    post:
+      description: Nobody can write until the person who blocked unblocks. Both sides
+        receive `dm:updated`.
+      parameters:
+      - description: Conversation ID
+        format: uuid
+        in: path
+        name: id
+        required: true
+        type: string
+      produces:
+      - application/json
+      responses:
+        "200":
+          description: OK
+          schema:
+            allOf:
+            - $ref: '#/definitions/response.Body'
+            - properties:
+                data:
+                  $ref: '#/definitions/dto.Conversation'
+              type: object
+      security:
+      - BearerAuth: []
+      summary: Block a conversation
+      tags:
+      - 20. Messages
+  /conversations/{id}/messages:
+    get:
+      description: Oldest → newest. Without `before` it is the newest page and marks
+        the conversation read.
+      parameters:
+      - description: Conversation ID
+        format: uuid
+        in: path
+        name: id
+        required: true
+        type: string
+      - example: "2026-11-27T10:00:00Z"
+        in: query
+        maxLength: 40
+        name: before
+        type: string
+      - example: 50
+        in: query
+        maximum: 100
+        minimum: 1
+        name: limit
+        type: integer
+      produces:
+      - application/json
+      responses:
+        "200":
+          description: OK
+          schema:
+            allOf:
+            - $ref: '#/definitions/response.Body'
+            - properties:
+                data:
+                  items:
+                    $ref: '#/definitions/dto.DMMessage'
+                  type: array
+              type: object
+      security:
+      - BearerAuth: []
+      summary: Messages of a conversation
+      tags:
+      - 20. Messages
+    post:
+      consumes:
+      - application/json
+      description: |-
+        Text (`body`), or — guide only — a gig card (`gig_id`, own active gig) with an optional note.
+        The traveller sees the card with a "Book this tour" link.
+      parameters:
+      - description: Conversation ID
+        format: uuid
+        in: path
+        name: id
+        required: true
+        type: string
+      - description: Message
+        in: body
+        name: body
+        required: true
+        schema:
+          $ref: '#/definitions/dto.SendRequest'
+      produces:
+      - application/json
+      responses:
+        "201":
+          description: Created
+          schema:
+            allOf:
+            - $ref: '#/definitions/response.Body'
+            - properties:
+                data:
+                  $ref: '#/definitions/dto.DMMessage'
+              type: object
+        "403":
+          description: CONVERSATION_BLOCKED
+          schema:
+            $ref: '#/definitions/response.ErrorResponse'
+        "422":
+          description: EMPTY_MESSAGE | GIG_NOT_SHAREABLE
+          schema:
+            $ref: '#/definitions/response.ErrorResponse'
+        "429":
+          description: WAIT_FOR_REPLY
+          schema:
+            $ref: '#/definitions/response.ErrorResponse'
+      security:
+      - BearerAuth: []
+      summary: Send a message
+      tags:
+      - 20. Messages
+  /conversations/{id}/messages/{messageId}:
+    patch:
+      consumes:
+      - application/json
+      description: |-
+        Own text messages only, up to 15 minutes after sending. Contact details are hidden again
+        until a booking is accepted. Both sides receive `dm:edited` (the full message).
+      parameters:
+      - description: Conversation ID
+        format: uuid
+        in: path
+        name: id
+        required: true
+        type: string
+      - description: Message ID
+        format: uuid
+        in: path
+        name: messageId
+        required: true
+        type: string
+      - description: New text
+        in: body
+        name: body
+        required: true
+        schema:
+          $ref: '#/definitions/dto.EditRequest'
+      produces:
+      - application/json
+      responses:
+        "200":
+          description: OK
+          schema:
+            allOf:
+            - $ref: '#/definitions/response.Body'
+            - properties:
+                data:
+                  $ref: '#/definitions/dto.DMMessage'
+              type: object
+        "403":
+          description: NOT_YOUR_MESSAGE | CONVERSATION_BLOCKED
+          schema:
+            $ref: '#/definitions/response.ErrorResponse'
+        "404":
+          description: MESSAGE_NOT_FOUND
+          schema:
+            $ref: '#/definitions/response.ErrorResponse'
+        "422":
+          description: EMPTY_MESSAGE | MESSAGE_NOT_EDITABLE | EDIT_WINDOW_OVER
+          schema:
+            $ref: '#/definitions/response.ErrorResponse'
+      security:
+      - BearerAuth: []
+      summary: Edit my message
+      tags:
+      - 20. Messages
+  /conversations/{id}/messages/{messageId}/reaction:
+    delete:
+      parameters:
+      - description: Conversation ID
+        format: uuid
+        in: path
+        name: id
+        required: true
+        type: string
+      - description: Message ID
+        format: uuid
+        in: path
+        name: messageId
+        required: true
+        type: string
+      produces:
+      - application/json
+      responses:
+        "200":
+          description: OK
+          schema:
+            allOf:
+            - $ref: '#/definitions/response.Body'
+            - properties:
+                data:
+                  $ref: '#/definitions/dto.ReactionUpdate'
+              type: object
+      security:
+      - BearerAuth: []
+      summary: Remove my reaction from a message
+      tags:
+      - 20. Messages
+    put:
+      consumes:
+      - application/json
+      description: "One reaction per person per message (\U0001F44D ❤️ \U0001F602
+        \U0001F62E \U0001F622 \U0001F64F); sending another replaces it.\nBoth sides
+        receive `dm:reaction`."
+      parameters:
+      - description: Conversation ID
+        format: uuid
+        in: path
+        name: id
+        required: true
+        type: string
+      - description: Message ID
+        format: uuid
+        in: path
+        name: messageId
+        required: true
+        type: string
+      - description: Emoji
+        in: body
+        name: body
+        required: true
+        schema:
+          $ref: '#/definitions/dto.ReactRequest'
+      produces:
+      - application/json
+      responses:
+        "200":
+          description: OK
+          schema:
+            allOf:
+            - $ref: '#/definitions/response.Body'
+            - properties:
+                data:
+                  $ref: '#/definitions/dto.ReactionUpdate'
+              type: object
+        "403":
+          description: CONVERSATION_BLOCKED
+          schema:
+            $ref: '#/definitions/response.ErrorResponse'
+        "404":
+          description: MESSAGE_NOT_FOUND
+          schema:
+            $ref: '#/definitions/response.ErrorResponse'
+        "422":
+          description: INVALID_REACTION
+          schema:
+            $ref: '#/definitions/response.ErrorResponse'
+      security:
+      - BearerAuth: []
+      summary: React to a message
+      tags:
+      - 20. Messages
+  /conversations/{id}/profile:
+    get:
+      description: |-
+        Public profile of the person you are chatting with: name, photo, bio, city / country,
+        verified badges, member since, trips and reviews, tours together. Only participants of the
+        conversation can see it; phone, e-mail, WhatsApp, date of birth and gender are never included.
+      parameters:
+      - description: Conversation ID
+        format: uuid
+        in: path
+        name: id
+        required: true
+        type: string
+      produces:
+      - application/json
+      responses:
+        "200":
+          description: OK
+          schema:
+            allOf:
+            - $ref: '#/definitions/response.Body'
+            - properties:
+                data:
+                  $ref: '#/definitions/dto.Profile'
+              type: object
+        "404":
+          description: CONVERSATION_NOT_FOUND
+          schema:
+            $ref: '#/definitions/response.ErrorResponse'
+      security:
+      - BearerAuth: []
+      summary: The other person's profile (from the chat header)
+      tags:
+      - 20. Messages
+  /conversations/{id}/read:
+    post:
+      parameters:
+      - description: Conversation ID
+        format: uuid
+        in: path
+        name: id
+        required: true
+        type: string
+      produces:
+      - application/json
+      responses:
+        "200":
+          description: OK
+          schema:
+            $ref: '#/definitions/response.Body'
+      security:
+      - BearerAuth: []
+      summary: Mark a conversation read
+      tags:
+      - 20. Messages
+  /conversations/{id}/report:
+    post:
+      consumes:
+      - application/json
+      description: Once per person per conversation. Admins are notified.
+      parameters:
+      - description: Conversation ID
+        format: uuid
+        in: path
+        name: id
+        required: true
+        type: string
+      - description: Reason
+        in: body
+        name: body
+        required: true
+        schema:
+          $ref: '#/definitions/dto.ReportRequest'
+      produces:
+      - application/json
+      responses:
+        "201":
+          description: Created
+          schema:
+            $ref: '#/definitions/response.Body'
+        "409":
+          description: ALREADY_REPORTED
+          schema:
+            $ref: '#/definitions/response.ErrorResponse'
+      security:
+      - BearerAuth: []
+      summary: Report a conversation (spam, scam, abuse, off-platform payment)
+      tags:
+      - 20. Messages
+  /conversations/{id}/typing:
+    post:
+      description: Pushes `dm:typing` to the other side (nothing is stored). Send
+        at most every few seconds.
+      parameters:
+      - description: Conversation ID
+        format: uuid
+        in: path
+        name: id
+        required: true
+        type: string
+      produces:
+      - application/json
+      responses:
+        "200":
+          description: OK
+          schema:
+            $ref: '#/definitions/response.Body'
+      security:
+      - BearerAuth: []
+      summary: '"Is typing…" signal'
+      tags:
+      - 20. Messages
+  /conversations/{id}/unblock:
+    post:
+      parameters:
+      - description: Conversation ID
+        format: uuid
+        in: path
+        name: id
+        required: true
+        type: string
+      produces:
+      - application/json
+      responses:
+        "200":
+          description: OK
+          schema:
+            allOf:
+            - $ref: '#/definitions/response.Body'
+            - properties:
+                data:
+                  $ref: '#/definitions/dto.Conversation'
+              type: object
+        "403":
+          description: NOT_BLOCKER
+          schema:
+            $ref: '#/definitions/response.ErrorResponse'
+      security:
+      - BearerAuth: []
+      summary: Unblock a conversation (only the person who blocked it)
+      tags:
+      - 20. Messages
+  /conversations/delete:
+    post:
+      consumes:
+      - application/json
+      description: |-
+        Removes one or many conversations (up to 100) from MY inbox — travellers and guides alike.
+        The other person keeps the full history. If they write again, the conversation comes back
+        showing only the new messages. Ids you don't take part in are ignored.
+      parameters:
+      - description: Conversation ids
+        in: body
+        name: body
+        required: true
+        schema:
+          $ref: '#/definitions/dto.DeleteRequest'
+      produces:
+      - application/json
+      responses:
+        "200":
+          description: OK
+          schema:
+            allOf:
+            - $ref: '#/definitions/response.Body'
+            - properties:
+                data:
+                  $ref: '#/definitions/dto.DeleteResponse'
+              type: object
+      security:
+      - BearerAuth: []
+      summary: Delete conversations (for me)
+      tags:
+      - 20. Messages
+  /conversations/people:
+    get:
+      description: |-
+        Travellers find guides (by @username or name); guides find travellers (by @username only —
+        at least 2 characters). Exact username first. `conversation_id` is set when you already chat.
+      parameters:
+      - example: '@johir'
+        in: query
+        maxLength: 40
+        name: q
+        required: true
+        type: string
+      produces:
+      - application/json
+      responses:
+        "200":
+          description: OK
+          schema:
+            allOf:
+            - $ref: '#/definitions/response.Body'
+            - properties:
+                data:
+                  items:
+                    $ref: '#/definitions/dto.PersonHit'
+                  type: array
+              type: object
+      security:
+      - BearerAuth: []
+      summary: Find someone to message (by @username)
+      tags:
+      - 20. Messages
+  /conversations/unread:
+    get:
+      produces:
+      - application/json
+      responses:
+        "200":
+          description: OK
+          schema:
+            allOf:
+            - $ref: '#/definitions/response.Body'
+            - properties:
+                data:
+                  $ref: '#/definitions/dto.DMUnread'
+              type: object
+      security:
+      - BearerAuth: []
+      summary: Unread direct messages (badge)
+      tags:
+      - 20. Messages
+  /conversations/with/{guideId}:
+    get:
+      description: '`data` is null when the traveller has not written to this guide
+        yet.'
+      parameters:
+      - description: Guide (user) ID
+        format: uuid
+        in: path
+        name: guideId
+        required: true
+        type: string
+      produces:
+      - application/json
+      responses:
+        "200":
+          description: OK
+          schema:
+            allOf:
+            - $ref: '#/definitions/response.Body'
+            - properties:
+                data:
+                  $ref: '#/definitions/dto.Conversation'
+              type: object
+      security:
+      - BearerAuth: []
+      summary: My conversation with a guide
+      tags:
+      - 20. Messages
   /geo/districts:
     get:
       description: Each district has `latitude`/`longitude` (for map markers) and
@@ -6149,6 +7250,13 @@ paths:
         minimum: 1
         name: division_id
         type: integer
+      - description: Party size — only tours that take at least this many people.
+        example: 4
+        in: query
+        maximum: 100
+        minimum: 1
+        name: group_size
+        type: integer
       - example: ""
         in: query
         name: guide_id
@@ -6157,16 +7265,33 @@ paths:
         in: query
         name: language
         type: string
+      - example: 8
+        in: query
+        name: max_hours
+        type: number
       - example: 10000
         in: query
         minimum: 0
         name: max_price
         type: integer
+      - description: 'Tour length in hours (inclusive): 1–8 = half/full day, 24+ =
+          multi-day.'
+        example: 1
+        in: query
+        name: min_hours
+        type: number
       - example: 500
         in: query
         minimum: 0
         name: min_price
         type: integer
+      - enum:
+        - per_person
+        - per_group
+        example: per_person
+        in: query
+        name: pricing_type
+        type: string
       - example: ""
         in: query
         name: spot_id
@@ -6681,6 +7806,72 @@ paths:
       summary: Public guide profile
       tags:
       - 7. Guides · Public
+  /guides/{id}/booked-dates:
+    get:
+      description: |-
+        Days the guide is already booked (accepted tours of any gig). Default range: today → +6 months.
+        No personal data.
+      parameters:
+      - description: Guide (user) ID
+        format: uuid
+        in: path
+        name: id
+        required: true
+        type: string
+      - example: "2026-12-01"
+        in: query
+        name: from
+        type: string
+      - example: "2027-03-01"
+        in: query
+        name: to
+        type: string
+      produces:
+      - application/json
+      responses:
+        "200":
+          description: OK
+          schema:
+            allOf:
+            - $ref: '#/definitions/response.Body'
+            - properties:
+                data:
+                  $ref: '#/definitions/dto.BookedDatesResponse'
+              type: object
+      summary: Booked dates of a guide (profile availability calendar)
+      tags:
+      - 14. Gigs · Public
+  /guides/{id}/status:
+    get:
+      description: |-
+        Live: online / last seen, average first-reply time and response rate (last 90 days),
+        date of the last completed tour. Shown on the guide profile next to "Contact me".
+      parameters:
+      - description: Guide (user) ID
+        format: uuid
+        in: path
+        name: id
+        required: true
+        type: string
+      produces:
+      - application/json
+      responses:
+        "200":
+          description: OK
+          schema:
+            allOf:
+            - $ref: '#/definitions/response.Body'
+            - properties:
+                data:
+                  $ref: '#/definitions/dto.GuideStatus'
+              type: object
+        "404":
+          description: GUIDE_NOT_FOUND
+          schema:
+            $ref: '#/definitions/response.ErrorResponse'
+      summary: Guide online status & responsiveness (public)
+      tags:
+      - 20. Messages
   /guides/me/availability:
     patch:
       consumes:
@@ -6707,6 +7898,63 @@ paths:
       security:
       - BearerAuth: []
       summary: Toggle availability (hide/show in search)
+      tags:
+      - 6. Guide · My guide profile & KYC
+  /guides/me/cover:
+    delete:
+      produces:
+      - application/json
+      responses:
+        "200":
+          description: OK
+          schema:
+            allOf:
+            - $ref: '#/definitions/response.Body'
+            - properties:
+                data:
+                  $ref: '#/definitions/dto.MeResponse'
+              type: object
+      security:
+      - BearerAuth: []
+      summary: Remove my cover photo (default cover is shown)
+      tags:
+      - 6. Guide · My guide profile & KYC
+    put:
+      consumes:
+      - multipart/form-data
+      description: |-
+        multipart/form-data with field `cover`. JPEG, PNG or WEBP, max MAX_UPLOAD_SIZE_MB, min 300px
+        on the short side. Crop it to 2:1 on the client (banner on guide cards and the public
+        profile). Replaces the previous photo.
+      parameters:
+      - description: Image file
+        in: formData
+        name: cover
+        required: true
+        type: file
+      produces:
+      - application/json
+      responses:
+        "200":
+          description: OK
+          schema:
+            allOf:
+            - $ref: '#/definitions/response.Body'
+            - properties:
+                data:
+                  $ref: '#/definitions/dto.MeResponse'
+              type: object
+        "422":
+          description: VALIDATION_ERROR
+          schema:
+            $ref: '#/definitions/response.ErrorResponse'
+        "503":
+          description: UPLOAD_UNAVAILABLE
+          schema:
+            $ref: '#/definitions/response.ErrorResponse'
+      security:
+      - BearerAuth: []
+      summary: Upload my cover photo
       tags:
       - 6. Guide · My guide profile & KYC
   /guides/me/profile:
@@ -7719,6 +8967,40 @@ paths:
       summary: aamarPay return URL (browser redirect, not for API clients)
       tags:
       - 16. Payments
+  /people/{id}:
+    get:
+      description: |-
+        Used by chat headers (direct and booking chat). Guides are public; a traveller's profile is
+        visible only to people they chat or have a booking with (others get 404). Includes @username,
+        live presence and travel stats — never contact details, date of birth or gender.
+      parameters:
+      - description: User ID
+        format: uuid
+        in: path
+        name: id
+        required: true
+        type: string
+      produces:
+      - application/json
+      responses:
+        "200":
+          description: OK
+          schema:
+            allOf:
+            - $ref: '#/definitions/response.Body'
+            - properties:
+                data:
+                  $ref: '#/definitions/dto.Profile'
+              type: object
+        "404":
+          description: USER_NOT_FOUND
+          schema:
+            $ref: '#/definitions/response.ErrorResponse'
+      security:
+      - BearerAuth: []
+      summary: Someone's public profile
+      tags:
+      - 20. Messages
   /realtime/ticket:
     post:
       description: |-
@@ -8331,6 +9613,73 @@ paths:
       security:
       - BearerAuth: []
       summary: Sign out a specific device
+      tags:
+      - 5. Me · Profile & account
+  /users/me/username:
+    put:
+      consumes:
+      - application/json
+      description: |-
+        3–20 characters: lowercase letters, numbers, `_` and `.`, starting with a letter. Unique
+        (case-insensitive); handles of deleted accounts are never reused. A leading `@` is accepted.
+      parameters:
+      - description: New username
+        in: body
+        name: body
+        required: true
+        schema:
+          $ref: '#/definitions/dto.UsernameRequest'
+      produces:
+      - application/json
+      responses:
+        "200":
+          description: OK
+          schema:
+            allOf:
+            - $ref: '#/definitions/response.Body'
+            - properties:
+                data:
+                  $ref: '#/definitions/dto.MeResponse'
+              type: object
+        "409":
+          description: USERNAME_TAKEN
+          schema:
+            $ref: '#/definitions/response.ErrorResponse'
+        "422":
+          description: USERNAME_INVALID | USERNAME_RESERVED
+          schema:
+            $ref: '#/definitions/response.ErrorResponse'
+      security:
+      - BearerAuth: []
+      summary: Change my username (@handle)
+      tags:
+      - 5. Me · Profile & account
+  /users/username-available:
+    get:
+      description: For live feedback while typing. When it can't be used, `reason`
+        says why and `suggestions` lists free ones.
+      parameters:
+      - example: johir123
+        in: query
+        maxLength: 40
+        name: username
+        required: true
+        type: string
+      produces:
+      - application/json
+      responses:
+        "200":
+          description: OK
+          schema:
+            allOf:
+            - $ref: '#/definitions/response.Body'
+            - properties:
+                data:
+                  $ref: '#/definitions/dto.UsernameAvailability'
+              type: object
+      security:
+      - BearerAuth: []
+      summary: Is a username free?
       tags:
       - 5. Me · Profile & account
 schemes:

@@ -54,6 +54,7 @@ func (m *Module) Routes(rg *gin.RouterGroup) {
 
 	rg.GET("/payment-methods", h.Methods)
 	rg.GET("/gigs/:id/booked-dates", h.BookedDates)
+	rg.GET("/guides/:id/booked-dates", h.GuideBookedDates)
 
 	// aamarPay redirects the browser here (POST form; some flows use GET). Not authenticated by design:
 	// the result is re-verified server-to-server.

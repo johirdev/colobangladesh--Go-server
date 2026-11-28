@@ -164,6 +164,8 @@ type SpotCard struct {
 	GigCount      int      `json:"gig_count" example:"5"`
 	IsFeatured    bool     `json:"is_featured" example:"true"`
 	Status        string   `json:"status" example:"published"`
+	// YouTube ID of the spot's first video (listings only) — played muted when the card is hovered.
+	PreviewVideoID *string `json:"preview_video_id,omitempty" example:"vpWJjhLpjmU"`
 	// Staff listing only (GET /manage/tourist-spots).
 	ImageCount *int      `json:"image_count,omitempty" example:"12"`
 	VideoCount *int      `json:"video_count,omitempty" example:"2"`

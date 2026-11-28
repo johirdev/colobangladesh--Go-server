@@ -34,6 +34,56 @@ func (h *Handler) GetMe(c *gin.Context) {
 	response.OK(c, http.StatusOK, "", res)
 }
 
+// ChangeUsername godoc
+//
+//	@Summary		Change my username (@handle)
+//	@Description	3–20 characters: lowercase letters, numbers, `_` and `.`, starting with a letter. Unique
+//	@Description	(case-insensitive); handles of deleted accounts are never reused. A leading `@` is accepted.
+//	@Tags			5. Me · Profile & account
+//	@Accept			json
+//	@Produce		json
+//	@Security		BearerAuth
+//	@Param			body	body		dto.UsernameRequest	true	"New username"
+//	@Success		200		{object}	response.Body{data=dto.MeResponse}
+//	@Failure		409		{object}	response.ErrorResponse	"USERNAME_TAKEN"
+//	@Failure		422		{object}	response.ErrorResponse	"USERNAME_INVALID | USERNAME_RESERVED"
+//	@Router			/users/me/username [put]
+func (h *Handler) ChangeUsername(c *gin.Context) {
+	var req dto.UsernameRequest
+	if !bindJSON(c, &req) {
+		return
+	}
+	res, err := h.svc.ChangeUsername(c.Request.Context(), uid(c), req)
+	if err != nil {
+		response.Fail(c, err)
+		return
+	}
+	response.OK(c, http.StatusOK, "username updated", res)
+}
+
+// UsernameAvailable godoc
+//
+//	@Summary		Is a username free?
+//	@Description	For live feedback while typing. When it can't be used, `reason` says why and `suggestions` lists free ones.
+//	@Tags			5. Me · Profile & account
+//	@Produce		json
+//	@Security		BearerAuth
+//	@Param			query	query		dto.UsernameQuery	true	"Username to check"
+//	@Success		200		{object}	response.Body{data=dto.UsernameAvailability}
+//	@Router			/users/username-available [get]
+func (h *Handler) UsernameAvailable(c *gin.Context) {
+	var q dto.UsernameQuery
+	if !bindQuery(c, &q) {
+		return
+	}
+	res, err := h.svc.UsernameAvailable(c.Request.Context(), uid(c), q.Username)
+	if err != nil {
+		response.Fail(c, err)
+		return
+	}
+	response.OK(c, http.StatusOK, "", res)
+}
+
 // UpdateProfile godoc
 //
 //	@Summary		Update my personal profile (partial)

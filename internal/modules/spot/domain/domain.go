@@ -60,6 +60,8 @@ type Spot struct {
 	// Read-only counters, filled by the staff listing (manage) only.
 	ImageCount int `gorm:"->;-:migration"`
 	VideoCount int `gorm:"->;-:migration"`
+	// Read-only: YouTube ID of the first video, filled by every listing (card hover preview).
+	PreviewVideoID *string `gorm:"->;-:migration"`
 
 	Division *GeoRef       `gorm:"foreignKey:DivisionID"`
 	District *DistrictRef  `gorm:"foreignKey:DistrictID"`

@@ -17,8 +17,9 @@ docker compose up -d postgres redis   # service names are "postgres" and "redis"
 air                                   # or: go run ./cmd/server
 ```
 
-**Daily workflow (DB in Docker + API with air):**
+**Daily workflow (DB in Docker + API with air):** 
 ```bash
+docker builder prune -a  # Build Cache clear check [ docker system df ]
 docker compose up -d postgres redis      # once, at the start of the day
 air                                      # rebuilds on save; Ctrl+C to stop
 docker compose --profile tools up -d     # optional: Adminer :8081, RedisInsight :5540

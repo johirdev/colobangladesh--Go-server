@@ -45,7 +45,8 @@ type UpdateGigRequest struct {
 	Status             *string   `json:"status" binding:"omitempty,oneof=draft active paused" example:"paused"`
 }
 
-// GigQuery — ?page ?limit ?q (title) ?sort=rating|price_low|price_high|newest|popular (default rating).
+// GigQuery — ?page ?limit ?q (tour title, description, guide name or @username)
+// ?sort=rating|price_low|price_high|newest|popular (default rating).
 type GigQuery struct {
 	listing.Params
 	SpotID     string `form:"spot_id" binding:"omitempty,uuid" example:""`
@@ -55,6 +56,12 @@ type GigQuery struct {
 	Language   string `form:"language" binding:"omitempty,lang" example:"en"`
 	MinPrice   *int   `form:"min_price" binding:"omitempty,gte=0" example:"500"`
 	MaxPrice   *int   `form:"max_price" binding:"omitempty,gte=0" example:"10000"`
+	// Tour length in hours (inclusive): 1–8 = half/full day, 24+ = multi-day.
+	MinHours *float64 `form:"min_hours" binding:"omitempty,gt=0" example:"1"`
+	MaxHours *float64 `form:"max_hours" binding:"omitempty,gt=0" example:"8"`
+	// Party size — only tours that take at least this many people.
+	GroupSize   int    `form:"group_size" binding:"omitempty,gte=1,lte=100" example:"4"`
+	PricingType string `form:"pricing_type" binding:"omitempty,oneof=per_person per_group" example:"per_person"`
 }
 
 type AdminGigQuery struct {

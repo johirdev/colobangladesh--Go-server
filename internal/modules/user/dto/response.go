@@ -73,12 +73,25 @@ type GuideProfileResponse struct {
 	RatingAvg          float64    `json:"rating_avg" example:"4.8"`
 	RatingCount        int        `json:"rating_count" example:"37"`
 	TotalTours         int        `json:"total_tours" example:"52"`
+	// Uploaded cover photo (2:1). Null → the client shows its default cover.
+	CoverURL *string `json:"cover_url" example:"https://res.cloudinary.com/demo/image/upload/v1/guide-covers/x.jpg"`
 }
 
 // MeResponse is the full private view of the logged-in account.
+// UsernameAvailability answers "can I take this username?" (with ready-to-use suggestions when not).
+type UsernameAvailability struct {
+	Username  string `json:"username" example:"johir123"`
+	Available bool   `json:"available" example:"false"`
+	// Why not: USERNAME_INVALID | USERNAME_RESERVED | USERNAME_TAKEN (empty when available or already mine).
+	Reason      string   `json:"reason,omitempty" example:"USERNAME_TAKEN"`
+	Mine        bool     `json:"mine" example:"false"`
+	Suggestions []string `json:"suggestions,omitempty" example:"johir1234,johir_bd"`
+}
+
 type MeResponse struct {
 	ID              string                      `json:"id" example:"0193a0c4-9f7e-7c2a-a1d3-5f2b9c8e4d10"`
 	Role            string                      `json:"role" example:"user" enums:"user,guide,admin"`
+	Username        string                      `json:"username" example:"johir123"`
 	Status          string                      `json:"status" example:"active" enums:"active,suspended,deleted"`
 	Email           *string                     `json:"email" example:"traveler@example.com"`
 	EmailVerified   bool                        `json:"email_verified" example:"true"`
@@ -98,6 +111,7 @@ type MeResponse struct {
 // tourists reach guides through bookings.
 type PublicGuideResponse struct {
 	ID              string     `json:"id" example:"0193a0c4-9f7e-7c2a-a1d3-5f2b9c8e4d10"`
+	Username        string     `json:"username" example:"rahim.guide"`
 	FullName        string     `json:"full_name" example:"Rahim Uddin"`
 	AvatarURL       *string    `json:"avatar_url" example:"https://res.cloudinary.com/demo/image/upload/v1/avatar.jpg"`
 	City            *string    `json:"city" example:"Khulna"`
@@ -114,10 +128,14 @@ type PublicGuideResponse struct {
 	RatingAvg       float64    `json:"rating_avg" example:"4.8"`
 	RatingCount     int        `json:"rating_count" example:"37"`
 	TotalTours      int        `json:"total_tours" example:"52"`
+	CoverURL        *string    `json:"cover_url" example:"https://res.cloudinary.com/demo/image/upload/v1/guide-covers/x.jpg"`
 	IsVerified      bool       `json:"is_verified" example:"true"`
 	IsLicensed      bool       `json:"is_licensed" example:"true"`
 	VerifiedAt      *time.Time `json:"verified_at"`
 	MemberSince     time.Time  `json:"member_since"`
+	// Live presence: online now, else when they were last active (socket or sign-in).
+	Online     bool       `json:"online" example:"false"`
+	LastSeenAt *time.Time `json:"last_seen_at"`
 }
 
 type VerificationStatusResponse struct {
