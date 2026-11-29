@@ -6,7 +6,8 @@
 // Commands:
 //
 //	seed              demo accounts, Bangladesh geo data, 20 default tourist spots,
-//	                  demo payment numbers and gigs (idempotent: existing rows are skipped)
+//	                  demo payment numbers, gigs and 12 demo hotels with bookings
+//	                  (idempotent: existing rows are skipped)
 //	reset-db          DROP every table, re-run migrations (dev only)
 //	fresh             reset-db + reset-redis + seed (dev only)
 //	reset-redis       FLUSHDB: OTPs, lockouts, rate limits, caches (dev only)
@@ -42,7 +43,7 @@ const SeedPassword = "Password123"
 
 const usage = `usage: manage <command> [--force]
 
-  seed              demo accounts + geo data + 20 tourist spots + demo gigs
+  seed              demo accounts + geo data + 20 tourist spots + demo gigs + demo hotels
   reset-db          drop all tables and re-run migrations       (dev only)
   fresh             reset-db + reset-redis + seed               (dev only)
   reset-redis       flush Redis (OTPs, locks, rate limits)      (dev only)
@@ -86,7 +87,10 @@ func run(cmd string, args []string) error {
 		if err != nil {
 			return err
 		}
-		return seed(ctx, db, cfg.Security.BcryptCost)
+		if err := seed(ctx, db, cfg.Security.BcryptCost); err != nil {
+			return err
+		}
+		return seedHotelData(ctx, db, cfg)
 
 	case "reset-db":
 		if err := devOnly(); err != nil {
@@ -113,7 +117,10 @@ func run(cmd string, args []string) error {
 			return err
 		}
 		fmt.Println("✔ redis flushed")
-		return seed(ctx, db, cfg.Security.BcryptCost)
+		if err := seed(ctx, db, cfg.Security.BcryptCost); err != nil {
+			return err
+		}
+		return seedHotelData(ctx, db, cfg)
 
 	case "reset-redis":
 		if err := devOnly(); err != nil {

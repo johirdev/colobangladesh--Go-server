@@ -106,6 +106,9 @@ type GuideRef struct {
 	RatingAvg       float64  `json:"rating_avg" example:"4.9"`
 	RatingCount     int      `json:"rating_count" example:"128"`
 	TotalTours      int      `json:"total_tours" example:"310"`
+	// Live presence: online now, else when they were last active (socket or sign-in).
+	Online     bool       `json:"online" example:"false"`
+	LastSeenAt *time.Time `json:"last_seen_at,omitempty"`
 }
 
 type GigResponse struct {

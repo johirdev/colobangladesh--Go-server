@@ -15,8 +15,9 @@ down:
 logs:
 	docker compose logs -f api
 
-swagger:      ## regenerate docs/ (swagger.json, swagger.yaml, docs.go)
-	swag init -g cmd/server/main.go -o docs --md docs/markdown --parseInternal
+swagger:      ## regenerate docs/ (main API) and docs/hotel/ (separate hotel B2B/B2C API)
+	swag init -g cmd/server/main.go -o docs --md docs/markdown --parseInternal --exclude internal/modules/hotel
+	swag init -g apidoc.go -d internal/modules/hotel,internal/modules/user/dto,pkg/response,pkg/listing --instanceName hotel -o docs/hotel --parseInternal
 
 VERSION ?= 1.0.0
 COMMIT  ?= $(shell git rev-parse --short HEAD 2>/dev/null || echo unknown)

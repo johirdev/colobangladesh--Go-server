@@ -111,7 +111,7 @@ func (r *postgres) SoftDelete(ctx context.Context, id uuid.UUID) error {
 
 func (r *postgres) withRefs(q *gorm.DB) *gorm.DB {
 	return q.Preload("Spot", func(db *gorm.DB) *gorm.DB { return db.Unscoped() }).Preload("Spot.District").
-		Preload("Profile").Preload("Guide").Preload("Images", orderedImages)
+		Preload("Profile").Preload("Guide").Preload("Account").Preload("Images", orderedImages)
 }
 
 func (r *postgres) Get(ctx context.Context, id uuid.UUID) (*domain.Gig, error) {

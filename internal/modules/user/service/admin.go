@@ -196,7 +196,7 @@ func (s *Service) AdminSetUserRole(ctx context.Context, adminID, targetID uuid.U
 	if err != nil {
 		return nil, notFound(err, domain.ErrUserNotFound)
 	}
-	if u.Role == domain.RoleAdmin || u.Role == domain.RoleGuide {
+	if u.Role == domain.RoleAdmin || u.Role == domain.RoleGuide || u.Role == domain.RoleHotel {
 		return nil, domain.ErrRoleNotChangeable
 	}
 	role := domain.Role(req.Role)

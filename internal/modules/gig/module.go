@@ -28,7 +28,7 @@ func New(d *shared.Deps) *Module {
 	if d.Storage != nil {
 		files = storageAdapter{d.Storage}
 	}
-	svc := service.New(repository.NewPostgres(d.DB), files, d.Config.Security.MaxUploadBytes, d.Config.Market.FreeGigLimit)
+	svc := service.New(repository.NewPostgres(d.DB), files, d.Config.Security.MaxUploadBytes, d.Config.Market.FreeGigLimit, d.Redis)
 	return &Module{h: handler.New(svc), d: d}
 }
 

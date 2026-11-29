@@ -56,6 +56,7 @@ type Gig struct {
 	Spot    *SpotRef    `gorm:"foreignKey:SpotID"`
 	Profile *ProfileRef `gorm:"foreignKey:GuideID;references:UserID"`
 	Guide   *GuideRef   `gorm:"foreignKey:GuideID;references:UserID"`
+	Account *AccountRef `gorm:"foreignKey:GuideID;references:ID"`
 	Images  []Image     `gorm:"foreignKey:GigID"`
 }
 
@@ -133,6 +134,14 @@ type GuideRef struct {
 }
 
 func (GuideRef) TableName() string { return "guide_profiles" }
+
+// AccountRef is a read-only view of users (last sign-in = the "last online" fallback).
+type AccountRef struct {
+	ID          uuid.UUID `gorm:"type:uuid;primaryKey"`
+	LastLoginAt *time.Time
+}
+
+func (AccountRef) TableName() string { return "users" }
 
 // Eligibility is what decides whether a user may sell gigs.
 type Eligibility struct {

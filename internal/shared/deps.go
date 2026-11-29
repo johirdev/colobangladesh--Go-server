@@ -46,4 +46,5 @@ const (
 	RoleGuide     = "guide"
 	RoleAdmin     = "admin"
 	RoleModerator = "moderator"
+	RoleHotel     = "hotel"
 )

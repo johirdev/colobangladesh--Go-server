@@ -11314,6 +11314,14 @@
                         "en"
                     ]
                 },
+                "last_seen_at": {
+                    "type": "string"
+                },
+                "online": {
+                    "description": "Live presence: online now, else when they were last active (socket or sign-in).",
+                    "type": "boolean",
+                    "example": false
+                },
                 "rating_avg": {
                     "type": "number",
                     "example": 4.9

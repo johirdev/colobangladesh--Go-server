@@ -21,6 +21,8 @@ const (
 	RoleAdmin Role = "admin"
 	// RoleModerator manages content (geo data, tourist spots) via /manage/*.
 	RoleModerator Role = "moderator"
+	// RoleHotel is a hotel / resort account (one property per account, managed in /hotel-portal/*).
+	RoleHotel Role = "hotel"
 )
 
 type Status string

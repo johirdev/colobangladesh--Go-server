@@ -1664,6 +1664,13 @@ definitions:
         items:
           type: string
         type: array
+      last_seen_at:
+        type: string
+      online:
+        description: 'Live presence: online now, else when they were last active (socket
+          or sign-in).'
+        example: false
+        type: boolean
       rating_avg:
         example: 4.9
         type: number

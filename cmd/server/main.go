@@ -54,6 +54,8 @@
 //	@tag.description			Socket.IO ticket (connect to /socket.io/) and the in-app notification inbox.
 //	@tag.name					20. Trip plan & chat
 //	@tag.description			After payment: arrival / pickup / hotel / itinerary plan and tourist ↔ guide messages.
+//
+// The hotel marketplace (B2B + B2C) has its own document: /swagger-hotel/index.html (docs/hotel).
 package main
 
 import (
@@ -68,13 +70,15 @@ import (
 	"time"
 	_ "time/tzdata" // timezone data embedded for distroless images
 
-	_ "cholobangladesh-server/docs" // generated swagger spec (swag init)
+	_ "cholobangladesh-server/docs"       // generated swagger spec (swag init)
+	_ "cholobangladesh-server/docs/hotel" // separate hotel API spec (instance "hotel")
 	"cholobangladesh-server/internal/config"
 	apphttp "cholobangladesh-server/internal/http"
 	"cholobangladesh-server/internal/modules/booking"
 	"cholobangladesh-server/internal/modules/chat"
 	"cholobangladesh-server/internal/modules/geo"
 	"cholobangladesh-server/internal/modules/gig"
+	"cholobangladesh-server/internal/modules/hotel"
 	"cholobangladesh-server/internal/modules/meta"
 	"cholobangladesh-server/internal/modules/notification"
 	"cholobangladesh-server/internal/modules/review"
@@ -191,15 +195,20 @@ func run() error {
 	}
 
 	bookingModule := booking.New(deps, gateway)
+	hotelModule, err := hotel.New(deps, gateway, userModule.Service)
+	if err != nil {
+		return fmt.Errorf("hotel: %w", err)
+	}
 	chatModule := chat.New(deps)
 	rt.OnPresence(chatModule.PresenceChanged) // chat contacts see online / offline live
 	handler, err := apphttp.NewRouter(deps, userModule, metaModule, geoModule, spot.New(deps),
-		gig.New(deps), bookingModule, review.New(deps), notifyModule, chatModule)
+		gig.New(deps), bookingModule, review.New(deps), notifyModule, chatModule, hotelModule)
 	if err != nil {
 		return err
 	}
 	rt.Run(ctx)
 	bookingModule.Start(ctx)
+	hotelModule.Start(ctx)
 	notifyModule.Service.StartCleanup(ctx)
 
 	// /socket.io/ is served outside gin (long-lived connections, own CORS); everything else is the API.

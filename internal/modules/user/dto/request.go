@@ -38,6 +38,17 @@ type CompleteUserRegistrationRequest struct {
 	PreferredLanguage *string `json:"preferred_language" binding:"omitempty,lang" example:"en"`
 }
 
+// CompleteHotelRegistrationRequest creates a hotel account (hotel sign-up, step 3).
+// Username and password are required: hotel staff sign in with them on the hotel portal.
+type CompleteHotelRegistrationRequest struct {
+	RegistrationToken string  `json:"registration_token" binding:"required,min=20,max=200" example:"q4Zr8...registration-token"`
+	Username          string  `json:"username" binding:"required,min=3,max=20" example:"seapearl_coxs"`
+	FullName          string  `json:"full_name" binding:"required,min=2,max=100,person_name" example:"Kamal Hossain"` // manager / owner
+	Password          string  `json:"password" binding:"required,strong_password" example:"Hotel2026!"`
+	HotelName         string  `json:"hotel_name" binding:"required,min=3,max=150" example:"Sea Pearl Beach Resort"`
+	Phone             *string `json:"phone" binding:"omitempty,max=20" example:"+8801711000000"`
+}
+
 // CompleteLocalUserRegistrationRequest creates a Bangladeshi tourist account (phone sign-up, step 3).
 // Country is set to BD automatically. Password is optional (OTP login by SMS works without it).
 type CompleteLocalUserRegistrationRequest struct {

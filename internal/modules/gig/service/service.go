@@ -9,11 +9,13 @@ import (
 
 	"cholobangladesh-server/internal/modules/gig/domain"
 	"cholobangladesh-server/internal/modules/gig/dto"
+	"cholobangladesh-server/internal/platform/realtime"
 	"cholobangladesh-server/internal/shared/web"
 	"cholobangladesh-server/pkg/listing"
 	"cholobangladesh-server/pkg/response"
 
 	"github.com/google/uuid"
+	"github.com/redis/go-redis/v9"
 )
 
 type Service struct {
@@ -21,10 +23,49 @@ type Service struct {
 	files     domain.FileStorage // nil when Cloudinary is not configured
 	maxBytes  int64
 	freeLimit int
+	rdb       *redis.Client // live presence; nil = last sign-in only
 }
 
-func New(repo domain.Repository, files domain.FileStorage, maxUploadBytes int64, freeLimit int) *Service {
-	return &Service{repo: repo, files: files, maxBytes: maxUploadBytes, freeLimit: freeLimit}
+func New(repo domain.Repository, files domain.FileStorage, maxUploadBytes int64, freeLimit int, rdb *redis.Client) *Service {
+	return &Service{repo: repo, files: files, maxBytes: maxUploadBytes, freeLimit: freeLimit, rdb: rdb}
+}
+
+// applyPresence fills guide.online / guide.last_seen_at for a page of gigs with ONE Redis read.
+// last_seen_at = the newer of the last socket activity and the last sign-in (already set).
+func (s *Service) applyPresence(ctx context.Context, items []dto.GigResponse) {
+	if s.rdb == nil || len(items) == 0 {
+		return
+	}
+	ids := make([]uuid.UUID, 0, len(items))
+	seen := make(map[uuid.UUID]bool, len(items))
+	for _, it := range items {
+		if it.Guide == nil {
+			continue
+		}
+		if id, err := uuid.Parse(it.Guide.ID); err == nil && !seen[id] {
+			seen[id] = true
+			ids = append(ids, id)
+		}
+	}
+	pres := realtime.Presences(ctx, s.rdb, ids)
+	for i := range items {
+		g := items[i].Guide
+		if g == nil {
+			continue
+		}
+		id, err := uuid.Parse(g.ID)
+		if err != nil {
+			continue
+		}
+		p, ok := pres[id]
+		if !ok {
+			continue
+		}
+		g.Online = p.Online
+		if p.LastSeen != nil && (g.LastSeenAt == nil || p.LastSeen.After(*g.LastSeenAt)) {
+			g.LastSeenAt = p.LastSeen
+		}
+	}
 }
 
 func gigNotFound(err error) error { return web.As(err, web.ErrNotFound, domain.ErrGigNotFound) }
@@ -216,7 +257,9 @@ func (s *Service) List(ctx context.Context, q dto.GigQuery) (response.Page[dto.G
 	if err != nil {
 		return response.Page[dto.GigResponse]{}, err
 	}
-	return listing.Map(res, toGig), nil
+	page := listing.Map(res, toGig)
+	s.applyPresence(ctx, page.Items)
+	return page, nil
 }
 
 func (s *Service) Get(ctx context.Context, id uuid.UUID) (*dto.GigResponse, error) {
@@ -224,8 +267,9 @@ func (s *Service) Get(ctx context.Context, id uuid.UUID) (*dto.GigResponse, erro
 	if err != nil {
 		return nil, gigNotFound(err)
 	}
-	r := toGig(g)
-	return &r, nil
+	one := []dto.GigResponse{toGig(g)}
+	s.applyPresence(ctx, one)
+	return &one[0], nil
 }
 
 // ================================================================== admin
@@ -339,6 +383,9 @@ func toGig(g *domain.Gig) dto.GigResponse {
 		gr.Headline, gr.Languages, gr.ExperienceYears = gp.Headline, nonNil(gp.Languages), gp.ExperienceYears
 		gr.Verified, gr.RatingAvg, gr.RatingCount, gr.TotalTours =
 			gp.VerificationStatus == "approved", gp.RatingAvg, gp.RatingCount, gp.TotalTours
+	}
+	if a := g.Account; a != nil {
+		gr.LastSeenAt = a.LastLoginAt
 	}
 	r.Guide = gr
 	return r

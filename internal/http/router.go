@@ -5,6 +5,7 @@ package http
 import (
 	"context"
 	"net/http"
+	"slices"
 	"time"
 
 	"cholobangladesh-server/internal/http/middleware"
@@ -21,10 +22,13 @@ import (
 // (which answers 403 for an unknown origin) must not run there.
 const gatewayReturnPath = "/api/v1/payments/aamarpay/return"
 
-// skipFor runs mw on every request except the given path.
-func skipFor(path string, mw gin.HandlerFunc) gin.HandlerFunc {
+// hotelReturnPath is the same kind of gateway redirect for hotel bookings (hotel module).
+const hotelReturnPath = "/api/v1/hotel-payments/aamarpay/return"
+
+// skipFor runs mw on every request except the given paths.
+func skipFor(paths []string, mw gin.HandlerFunc) gin.HandlerFunc {
 	return func(c *gin.Context) {
-		if c.Request.URL.Path == path {
+		if slices.Contains(paths, c.Request.URL.Path) {
 			c.Next()
 			return
 		}
@@ -56,7 +60,7 @@ func NewRouter(d *shared.Deps, modules ...Module) (*gin.Engine, error) {
 		middleware.Logger(),
 		middleware.Recovery(),
 		middleware.SecureHeaders(cfg.App.IsProduction()),
-		skipFor(gatewayReturnPath, cors.New(cors.Config{
+		skipFor([]string{gatewayReturnPath, hotelReturnPath}, cors.New(cors.Config{
 			AllowOrigins:     cfg.App.CORSOrigins,
 			AllowMethods:     []string{"GET", "POST", "PUT", "PATCH", "DELETE", "OPTIONS"},
 			AllowHeaders:     []string{"Origin", "Content-Type", "Authorization", "X-Captcha-Token", "X-Request-ID"},
@@ -91,6 +95,11 @@ func NewRouter(d *shared.Deps, modules ...Module) (*gin.Engine, error) {
 	if cfg.App.SwaggerEnabled {
 		r.GET("/swagger/*any", ginSwagger.WrapHandler(swaggerFiles.Handler,
 			ginSwagger.DocExpansion("none"), ginSwagger.PersistAuthorization(true)))
+		// Separate B2B/B2C document for the hotel marketplace (docs/hotel, instance "hotel").
+		r.GET("/swagger-hotel/*any", ginSwagger.WrapHandler(swaggerFiles.NewHandler(), ginSwagger.InstanceName("hotel"),
+			ginSwagger.DocExpansion("list"), ginSwagger.PersistAuthorization(true)))
+		r.GET("/docs/hotel", func(c *gin.Context) { c.Redirect(http.StatusFound, "/swagger-hotel/index.html") })
+		r.GET("/docs", func(c *gin.Context) { c.Redirect(http.StatusFound, "/swagger/index.html") })
 	}
 
 	// Version discovery: GET / and GET /api list all versions; GET /api/v1 shows v1 info.

@@ -44,8 +44,10 @@ docker compose --profile tools up -d     # optional: Adminer :8081, RedisInsight
 
 Regenerate Swagger after changing annotations:
 ```bash
-swag init -g cmd/server/main.go -o docs --md docs/markdown --parseInternal
+swag init -g cmd/server/main.go -o docs --md docs/markdown --parseInternal --exclude internal/modules/hotel
+swag init -g apidoc.go -d internal/modules/hotel,internal/modules/user/dto,pkg/response,pkg/listing --instanceName hotel -o docs/hotel --parseInternal
 ```
+(or `make swagger`). The hotel marketplace has its **own** document: `/swagger-hotel/index.html` (shortcut `/docs/hotel`), generated into `docs/hotel/hotel_swagger.json`.
 `cmd/server/main.go` imports `_ "cholobangladesh-server/docs"` so the generated spec is registered.
 
 ---
@@ -114,6 +116,70 @@ Running it again is safe: accounts that already exist are skipped. **Every seede
 Guides can log in with either their email or their phone. All three appear in `GET /api/v1/guides`.
 
 > The bootstrap admin from `.env` (`ADMIN_EMAIL` / `ADMIN_PASSWORD`) is a separate account, created automatically at startup. It exists for production; use the seeded admin for development.
+
+---
+
+## Hotel marketplace (B2B + B2C)
+
+Hotels list their property, CholoBangladesh verifies it, travellers book rooms and pay CholoBangladesh, and CholoBangladesh pays the hotel its share.
+
+* **API docs (separate):** http://localhost:8080/swagger-hotel/index.html (shortcut `/docs/hotel`) · file `docs/hotel/hotel_swagger.json`
+* **Website:** `/hotels` (search) · `/hotels/{slug}` (details + booking) · each tourist-spot page has a "Where to stay" section
+* **Hotel portal:** `/hotel-panel/login` · `/hotel-panel/register` · `/hotel-panel` (dashboard, listing, rooms, bookings, payouts, reviews)
+* **Traveller:** `/account/hotel-bookings` · **Admin:** `/admin/hotels`, `/admin/hotel-bookings`, `/admin/hotel-transactions`, `/admin/hotel-payouts`, `/admin/hotel-reviews`
+
+### Demo accounts (created by `manage seed`, password `Password123`)
+
+| Who | Login | Where | What you can try |
+|---|---|---|---|
+| Hotel · **Ocean Breeze Resort & Spa** (5★, Cox's Bazar) | `oceanbreeze.hotel@example.com` | `/hotel-panel/login` | Full dashboard: past, in-house and upcoming bookings, revenue, payouts, reviews |
+| Hotel · Coral Blue Eco Cottage (Saint Martin's) | `coralcottage.hotel@example.com` | `/hotel-panel/login` | Live hotel with a payout |
+| Hotel · Sajek Cloud Valley Resort | `cloudvalley.hotel@example.com` | `/hotel-panel/login` | Live hotel, upcoming booking |
+| Hotel · Tea Garden Eco Resort Sreemangal | `teagarden.hotel@example.com` | `/hotel-panel/login` | Live |
+| Hotel · Jaflong Riverside / Kuakata Sunrise / Sundarbans Mangrove / Bandarban Hilltop / Old Dhaka Heritage / Kaptai Lake View | `riverside.` `sunrise.` `mangrove.` `hilltop.` `heritage.` `lakeview.` + `hotel@example.com` | `/hotel-panel/login` | Live |
+| Hotel · Tanguar Haor Houseboat Inn | `haor.hotel@example.com` | `/hotel-panel/login` | **Waiting for verification** → approve it as admin |
+| Hotel · Paharpur Vihara Guest House | `paharpur.hotel@example.com` | `/hotel-panel/login` | **Draft** → see the "missing" checklist |
+| Traveller | `emma@example.com`, `john@example.com`, `tanvir@example.com` | `/login` | Search, book, pay (aamarPay sandbox), review |
+| Admin | `admin@cholobangladesh.com` | `/admin/login` | Verify hotels, commission, settlements & payouts, refunds, review moderation |
+
+Usernames of the demo hotels: `oceanbreeze_coxs`, `coralblue_stmartin`, `sajek_cloudvalley`, `teagarden_srimangal`, `jaflong_riverside`, `kuakata_sunrise`, `mangrove_lodge`, `bandarban_hilltop`, `olddhaka_heritage`, `kaptai_lakeview`, `tanguar_boatinn`, `paharpur_guest`.
+Demo photos are royalty-free Unsplash images; demo trade-licence files are placeholders (the admin link will not open).
+
+**aamarPay sandbox:** pick any method on the sandbox page and press *Success* — you are sent back to the booking, and the API re-verifies the payment server-to-server.
+
+### Flows
+
+```
+Hotel   : e-mail OTP → verify → username + password + hotel name → DRAFT listing
+          → photos (≥3), rooms (≥1 with photo), district, address, map, trade licence no. + photo, support phone
+          → submit → PENDING → admin approves → LIVE   (reject → fix → submit again · suspend / reinstate)
+Booking : tourist picks a date range on the calendar (price per night, sold-out days crossed out) + room
+          → REQUEST (rooms held 24 h, phone optional, max 3 open requests per tourist)
+          → hotel confirms (or declines with a reason) → pending_payment (24 h to pay)
+          → pays CholoBangladesh (aamarPay) → confirmed → hotel checks in → checks out → completed (auto after check-out date)
+          → review opens after the last day (1–5 in 0.5 steps, optional ≤5 photos, editable 48 h) → hotel replies once
+Money   : guest pays total → CholoBangladesh keeps commission (default 10 %, per hotel) → admin records a payout of
+          (total − commission) for stays after check-in → hotel sees it in /hotel-panel/payouts
+```
+
+### Security of the hotel module
+
+| Threat | Protection |
+|---|---|
+| Changing the price / amount | The server prices every stay from the room rates (Thu/Fri = weekend rate); the client never sends an amount |
+| Fake "payment success" | aamarPay's redirect is ignored; the result comes from a server-to-server check (tran id, amount, currency, store must match) |
+| Double payment / race conditions | Row locks, one-success-per-booking unique index, duplicates kept as `duplicate` → admin refund |
+| Overbooking | The room-type row is locked while availability is checked; unpaid holds expire after 30 minutes |
+| Editing money in the database | Bookings, payments and payouts carry an **HMAC-SHA256 integrity hash** (key derived from `DATA_ENCRYPTION_KEY`); a changed row shows `integrity_ok: false`, is blocked from payouts and admins are alerted |
+| Leaking payout accounts | Account numbers are AES-256-GCM encrypted; only the last 4 digits are returned |
+| Trade licence leaks | Stored as a private Cloudinary file; admins get a 10-minute signed link |
+| IDOR (reading others' data) | Every portal / tourist query is scoped to the caller's own hotel / bookings (404 otherwise) |
+| Wrong account on the hotel portal | `/hotel-auth/login` refuses non-hotel accounts **before** a session is created |
+| Abuse / brute force | Per-route rate limits (search, booking, pay, uploads, writes), captcha + lockout on auth, OTP limits |
+| Malicious uploads | Content-sniffed JPEG/PNG/WEBP only, size + pixel caps |
+| Injection | Parameterised SQL only; sort keys and filters are whitelisted |
+
+Tests: `go test ./internal/modules/hotel/...` (pricing, commission split, rating steps, state machine, tamper detection).
 
 ---
 

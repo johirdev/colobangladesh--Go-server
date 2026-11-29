@@ -13,6 +13,7 @@ var (
 	ErrEmailTaken             = apperror.New(http.StatusConflict, "EMAIL_ALREADY_REGISTERED", "this email is already registered, please log in")
 	ErrPhoneTaken             = apperror.New(http.StatusConflict, "PHONE_ALREADY_REGISTERED", "this phone number is already registered, please log in")
 	ErrInvalidCredentials     = apperror.New(http.StatusUnauthorized, "INVALID_CREDENTIALS", "invalid email/phone or password")
+	ErrWrongPortal            = apperror.New(http.StatusForbidden, "WRONG_ACCOUNT_TYPE", "this login is for hotel accounts only — tourists and guides sign in on the main login page")
 	ErrInvalidIdentifier      = apperror.New(http.StatusUnprocessableEntity, "INVALID_IDENTIFIER", "enter a valid email address or Bangladeshi mobile number")
 	ErrAccountLocked          = apperror.New(http.StatusTooManyRequests, "ACCOUNT_TEMPORARILY_LOCKED", "too many failed attempts, try again later")
 	ErrAccountSuspended       = apperror.New(http.StatusForbidden, "ACCOUNT_SUSPENDED", "your account has been suspended, contact support")
