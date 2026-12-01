@@ -343,6 +343,11 @@ func seed(ctx context.Context, db *gorm.DB, cost int) error {
 		if err := repo.CreateUser(ctx, u); err != nil {
 			return fmt.Errorf("seed %s: %w", email, err)
 		}
+		if su.Role == domain.RoleAdmin { // seeded admins are CEOs (staff hierarchy, migration 00019)
+			if err := db.WithContext(ctx).Exec(`INSERT INTO staff_members (user_id, staff_role, title) VALUES (?, 'ceo', 'Founder') ON CONFLICT DO NOTHING`, u.ID).Error; err != nil {
+				return fmt.Errorf("seed staff %s: %w", email, err)
+			}
+		}
 		created++
 		fmt.Printf("✔ create %-6s %-28s %s\n", su.Role, email, deref(u.Phone))
 	}

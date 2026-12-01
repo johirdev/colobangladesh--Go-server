@@ -32,6 +32,18 @@ type Deps struct {
 	// Notify stores inbox items and pushes live events (set by main; NopNotifier until then).
 	Notify Notifier
 
+	// Ops records staff actions (who completed / cancelled / confirmed what). Set by main.
+	Ops OpsLog
+
+	// Staff answers "what may this admin do?" (CEO / master admin / super admin permissions). Set by main.
+	Staff StaffAccess
+
+	// Coupons: booking / hotel re-check an applied coupon before payment (Impl set by main).
+	Coupons *CouponHook
+
+	// Commission: current platform commission per booking kind (finance module, set by main).
+	Commission CommissionRates
+
 	// Sessions validates access tokens against server-side state (revocation,
 	// suspension). Set by main after the user module is built.
 	Sessions middleware.SessionValidator

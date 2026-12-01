@@ -64,6 +64,15 @@ func (s *Service) PayOnline(ctx context.Context, userID, bookingID uuid.UUID, ip
 	if b.PaymentStatus != domain.PayUnpaid {
 		return nil, domain.ErrAlreadyPaid
 	}
+	// Security: an applied coupon is validated AGAIN here (window, status, limits) — never trusted from earlier.
+	if b.CouponID != nil {
+		if err := s.coupon.Recheck(ctx, shared.CouponGuide, b.ID); err != nil {
+			return nil, err
+		}
+		if b, err = s.repo.GetBooking(ctx, bookingID); err != nil {
+			return nil, err
+		}
+	}
 	payer, err := s.repo.PayerContact(ctx, userID)
 	if err != nil {
 		return nil, err
@@ -232,6 +241,9 @@ func (s *Service) finalize(ctx context.Context, tranID, source string) (*domain.
 			f["status"] = domain.GwSuccess
 			became = domain.GwSuccess
 			if err := r.UpdateBooking(ctx, b.ID, map[string]any{"payment_status": domain.PayPaid, "paid_at": now}); err != nil {
+				return err
+			}
+			if err := s.settle(ctx, r, b.ID); err != nil { // platform commission frozen now
 				return err
 			}
 		case v.Failed() || source == "fail":

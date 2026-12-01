@@ -44,7 +44,10 @@ func (s *Service) EnsureHotel(ctx context.Context, ownerID uuid.UUID, name strin
 	}
 	h := &domain.Hotel{ID: newID(), OwnerID: ownerID, Slug: slug, Name: truncate(name, 150), PropertyType: "hotel",
 		CheckInTime: "14:00", CheckOutTime: "12:00", Amenities: pq.StringArray{}, SupportContacts: jsonb.JSON("[]"),
-		Status: domain.HotelDraft, CommissionPercent: 10}
+		Status: domain.HotelDraft, CommissionPercent: shared.DefaultHotelCommission}
+	if rate, ok := s.platformRate(ctx); ok {
+		h.CommissionPercent = rate.Percent
+	}
 	if err := s.repo.CreateHotel(ctx, h); err != nil {
 		if errors.Is(err, web.ErrDuplicate) { // created concurrently
 			return s.repo.HotelByOwner(ctx, ownerID)

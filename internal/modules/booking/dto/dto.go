@@ -34,6 +34,9 @@ type BookingQuery struct {
 	// From / To filter by tour dates (bookings overlapping the range). Used by the guide schedule.
 	From string `form:"from" binding:"omitempty,datetime=2006-01-02" example:"2026-12-01"`
 	To   string `form:"to" binding:"omitempty,datetime=2006-01-02" example:"2026-12-31"`
+	// Admin only (GET /admin/bookings): every booking of one traveller and/or one guide.
+	TouristID string `form:"tourist_id" binding:"omitempty,uuid" example:"0193a0c4-9f7e-7c2a-a1d3-5f2b9c8e4d10"`
+	GuideID   string `form:"guide_id" binding:"omitempty,uuid" example:"0193a0c4-9f7e-7c2a-a1d3-5f2b9c8e4d10"`
 }
 
 // SubmitPaymentRequest: the tourist sends money to one of GET /payment-methods (e.g. bKash
@@ -110,18 +113,22 @@ type BookingSpot struct {
 }
 
 type BookingResponse struct {
-	ID             string       `json:"id" example:"0193a0c4-9f7e-7c2a-a1d3-5f2b9c8e4d10"`
-	Code           string       `json:"code" example:"CB7K3D9QXA"`
-	Status         string       `json:"status" example:"pending" enums:"pending,accepted,rejected,cancelled,completed"`
-	PaymentStatus  string       `json:"payment_status" example:"unpaid" enums:"unpaid,submitted,paid,refunded"`
-	TourDate       string       `json:"tour_date" example:"2026-12-20"`
-	EndDate        string       `json:"end_date" example:"2026-12-22"`
-	Days           int          `json:"days" example:"3"`
-	StartTime      *string      `json:"start_time,omitempty" example:"08:00"`
-	GroupSize      int          `json:"group_size" example:"4"`
-	PricingType    string       `json:"pricing_type" example:"per_group"`
-	UnitPrice      int          `json:"unit_price" example:"6000"`
-	TotalAmount    int          `json:"total_amount" example:"6000"`
+	ID            string  `json:"id" example:"0193a0c4-9f7e-7c2a-a1d3-5f2b9c8e4d10"`
+	Code          string  `json:"code" example:"CB7K3D9QXA"`
+	Status        string  `json:"status" example:"pending" enums:"pending,accepted,rejected,cancelled,completed"`
+	PaymentStatus string  `json:"payment_status" example:"unpaid" enums:"unpaid,submitted,paid,refunded"`
+	TourDate      string  `json:"tour_date" example:"2026-12-20"`
+	EndDate       string  `json:"end_date" example:"2026-12-22"`
+	Days          int     `json:"days" example:"3"`
+	StartTime     *string `json:"start_time,omitempty" example:"08:00"`
+	GroupSize     int     `json:"group_size" example:"4"`
+	PricingType   string  `json:"pricing_type" example:"per_group"`
+	UnitPrice     int     `json:"unit_price" example:"6000"`
+	TotalAmount   int     `json:"total_amount" example:"6000"`
+	// Coupon: total_amount is already discounted; original_amount is the price before it.
+	OriginalAmount *int         `json:"original_amount,omitempty" example:"6500"`
+	DiscountAmount int          `json:"discount_amount" example:"500"`
+	CouponHint     *string      `json:"coupon_hint,omitempty" example:"COX•••25"`
 	Currency       string       `json:"currency" example:"BDT"`
 	Note           *string      `json:"note,omitempty"`
 	StatusReason   *string      `json:"status_reason,omitempty"`
@@ -151,6 +158,18 @@ type BookingResponse struct {
 	CompletedAt    *time.Time `json:"completed_at,omitempty"`
 	CancelledAt    *time.Time `json:"cancelled_at,omitempty"`
 	CreatedAt      time.Time  `json:"created_at"`
+	// Earnings: guide + admin only. Before payment it is an estimate at the current platform rate.
+	Earnings *Earnings `json:"earnings,omitempty"`
+}
+
+// Earnings: the platform fee CholoBangladesh keeps and what the guide receives.
+type Earnings struct {
+	Settled     bool       `json:"settled"`              // true once the payment is confirmed (frozen)
+	Percent     float64    `json:"percent" example:"20"` // platform commission %
+	PlatformFee int        `json:"platform_fee" example:"1200"`
+	GuideAmount int        `json:"guide_amount" example:"4800"`
+	SettledAt   *time.Time `json:"settled_at,omitempty"`
+	IntegrityOK *bool      `json:"integrity_ok,omitempty"` // admin only: the signed split is untouched
 }
 
 // BookingPage documents response.Page[BookingResponse] for swagger.

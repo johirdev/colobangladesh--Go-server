@@ -41,8 +41,8 @@ func (m *Module) Routes(rg *gin.RouterGroup) {
 	rg.POST("/reviews/:id/reply", middleware.NoStore(), auth, middleware.RequireRole(shared.RoleGuide), h.Reply)
 
 	adm := rg.Group("/admin", middleware.NoStore(), auth, middleware.RequireRole(shared.RoleAdmin))
-	adm.GET("/reviews", h.AdminList)
-	adm.PATCH("/reviews/:id/visibility", h.SetVisibility)
+	adm.GET("/reviews", d.Perm(shared.PermReviewsModerate), h.AdminList)
+	adm.PATCH("/reviews/:id/visibility", d.Perm(shared.PermReviewsModerate), h.SetVisibility)
 }
 
 type storageAdapter struct{ c *storage.Cloudinary }

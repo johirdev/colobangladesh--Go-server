@@ -57,7 +57,7 @@ func (m *Module) Routes(rg *gin.RouterGroup) {
 	}
 
 	mg := rg.Group("/manage/geo", middleware.NoStore(), m.d.Auth(),
-		middleware.RequireRole(shared.RoleAdmin, shared.RoleModerator))
+		middleware.RequireRole(shared.RoleAdmin, shared.RoleModerator), m.d.AdminPerm(shared.PermContentManage))
 	{
 		mg.POST("/divisions", h.CreateDivision)
 		mg.PATCH("/divisions/:id", h.UpdateDivision)

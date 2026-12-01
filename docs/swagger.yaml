@@ -1,5 +1,292 @@
 basePath: /api/v1
 definitions:
+  coupon.ApplyRequest:
+    properties:
+      booking_id:
+        type: string
+      code:
+        example: COXSUMMER25
+        maxLength: 32
+        minLength: 4
+        type: string
+      kind:
+        enum:
+        - guide
+        - hotel
+        example: guide
+        type: string
+    required:
+    - booking_id
+    - code
+    - kind
+    type: object
+  coupon.CouponPage:
+    properties:
+      items:
+        items:
+          $ref: '#/definitions/coupon.CouponResponse'
+        type: array
+      meta:
+        $ref: '#/definitions/response.PageMeta'
+    type: object
+  coupon.CouponRequest:
+    properties:
+      applies_to:
+        enum:
+        - guide
+        - hotel
+        - both
+        example: both
+        type: string
+      code:
+        description: 'Optional: leave empty to generate a strong random code. Letters,
+          digits and dashes.'
+        example: COXSUMMER25
+        maxLength: 32
+        minLength: 4
+        type: string
+      description:
+        maxLength: 500
+        type: string
+      discount_type:
+        enum:
+        - percent
+        - fixed
+        example: percent
+        type: string
+      discount_value:
+        example: 10
+        maximum: 1000000
+        minimum: 1
+        type: integer
+      district_id:
+        example: 9
+        minimum: 1
+        type: integer
+      ends_at:
+        type: string
+      max_discount:
+        example: 1500
+        maximum: 1000000
+        minimum: 1
+        type: integer
+      min_amount:
+        example: 2000
+        maximum: 10000000
+        minimum: 0
+        type: integer
+      per_user_limit:
+        example: 1
+        maximum: 100
+        minimum: 1
+        type: integer
+      starts_at:
+        type: string
+      title:
+        example: Cox's Bazar winter offer
+        maxLength: 120
+        minLength: 3
+        type: string
+      usage_limit:
+        example: 200
+        maximum: 1000000
+        minimum: 1
+        type: integer
+    required:
+    - applies_to
+    - discount_type
+    - discount_value
+    - district_id
+    - ends_at
+    - starts_at
+    - title
+    type: object
+  coupon.CouponResponse:
+    properties:
+      applies_to:
+        type: string
+      created_at:
+        type: string
+      created_by:
+        type: string
+      description:
+        type: string
+      discount_given:
+        description: ৳ on paid bookings
+        type: integer
+      discount_type:
+        type: string
+      discount_value:
+        type: integer
+      district_id:
+        type: integer
+      district_name:
+        type: string
+      ends_at:
+        type: string
+      hint:
+        example: COX•••25
+        type: string
+      id:
+        type: string
+      max_discount:
+        type: integer
+      min_amount:
+        type: integer
+      pending:
+        description: applied, not paid yet
+        type: integer
+      per_user_limit:
+        type: integer
+      starts_at:
+        type: string
+      state:
+        description: live | scheduled | expired | paused
+        type: string
+      status:
+        description: active | paused
+        type: string
+      title:
+        type: string
+      updated_at:
+        type: string
+      usage_limit:
+        type: integer
+      used:
+        description: paid bookings
+        type: integer
+    type: object
+  coupon.CreatedResponse:
+    properties:
+      code:
+        example: COX-7K2M9Q
+        type: string
+      coupon:
+        $ref: '#/definitions/coupon.CouponResponse'
+    type: object
+  coupon.Quote:
+    properties:
+      base_amount:
+        example: 6000
+        type: integer
+      discount:
+        example: 600
+        type: integer
+      district_name:
+        example: Cox's Bazar
+        type: string
+      ends_at:
+        type: string
+      hint:
+        example: COX•••25
+        type: string
+      title:
+        example: Cox's Bazar winter offer
+        type: string
+      total_amount:
+        example: 5400
+        type: integer
+    type: object
+  coupon.RedemptionPage:
+    properties:
+      items:
+        items:
+          $ref: '#/definitions/coupon.RedemptionResponse'
+        type: array
+      meta:
+        $ref: '#/definitions/response.PageMeta'
+    type: object
+  coupon.RedemptionResponse:
+    properties:
+      base_amount:
+        type: integer
+      booking_code:
+        type: string
+      booking_id:
+        type: string
+      booking_status:
+        type: string
+      created_at:
+        type: string
+      discount:
+        type: integer
+      id:
+        type: string
+      kind:
+        description: guide | hotel
+        type: string
+      payment_status:
+        description: the booking's payment status
+        type: string
+      removed_reason:
+        type: string
+      status:
+        description: applied | removed
+        type: string
+      user_id:
+        type: string
+      user_name:
+        type: string
+    type: object
+  coupon.RemoveRequest:
+    properties:
+      booking_id:
+        type: string
+      kind:
+        enum:
+        - guide
+        - hotel
+        type: string
+    required:
+    - booking_id
+    - kind
+    type: object
+  coupon.UpdateRequest:
+    properties:
+      description:
+        maxLength: 500
+        type: string
+      discount_type:
+        enum:
+        - percent
+        - fixed
+        type: string
+      discount_value:
+        maximum: 1000000
+        minimum: 1
+        type: integer
+      ends_at:
+        type: string
+      max_discount:
+        description: 0 = no cap
+        maximum: 1000000
+        minimum: 0
+        type: integer
+      min_amount:
+        maximum: 10000000
+        minimum: 0
+        type: integer
+      per_user_limit:
+        maximum: 100
+        minimum: 1
+        type: integer
+      starts_at:
+        type: string
+      status:
+        enum:
+        - active
+        - paused
+        type: string
+      title:
+        maxLength: 120
+        minLength: 3
+        type: string
+      usage_limit:
+        description: 0 = unlimited
+        maximum: 1000000
+        minimum: 0
+        type: integer
+    type: object
   dto.AdminCancelRequest:
     properties:
       reason:
@@ -344,6 +631,9 @@ definitions:
         type: string
       completion_note:
         type: string
+      coupon_hint:
+        example: COX•••25
+        type: string
       created_at:
         type: string
       currency:
@@ -352,6 +642,14 @@ definitions:
       days:
         example: 3
         type: integer
+      discount_amount:
+        example: 500
+        type: integer
+      earnings:
+        allOf:
+        - $ref: '#/definitions/dto.Earnings'
+        description: 'Earnings: guide + admin only. Before payment it is an estimate
+          at the current platform rate.'
       end_date:
         example: "2026-12-22"
         type: string
@@ -377,6 +675,11 @@ definitions:
         type: string
       note:
         type: string
+      original_amount:
+        description: 'Coupon: total_amount is already discounted; original_amount
+          is the price before it.'
+        example: 6500
+        type: integer
       paid_at:
         type: string
       payment_status:
@@ -1239,6 +1542,27 @@ definitions:
         type: string
       slug:
         example: chattogram
+        type: string
+    type: object
+  dto.Earnings:
+    properties:
+      guide_amount:
+        example: 4800
+        type: integer
+      integrity_ok:
+        description: 'admin only: the signed split is untouched'
+        type: boolean
+      percent:
+        description: platform commission %
+        example: 20
+        type: number
+      platform_fee:
+        example: 1200
+        type: integer
+      settled:
+        description: true once the payment is confirmed (frozen)
+        type: boolean
+      settled_at:
         type: string
     type: object
   dto.EditRequest:
@@ -3842,6 +4166,94 @@ definitions:
     required:
     - is_visible
     type: object
+  finance.CurrentRate:
+    properties:
+      hotels_custom:
+        type: integer
+      hotels_on_default:
+        type: integer
+      kind:
+        type: string
+      percent:
+        type: number
+      rate_id:
+        type: string
+    type: object
+  finance.RateResponse:
+    properties:
+      by_email:
+        type: string
+      by_name:
+        type: string
+      created_at:
+        type: string
+      id:
+        type: string
+      kind:
+        type: string
+      percent:
+        type: number
+      reason:
+        type: string
+      signature_ok:
+        type: boolean
+    type: object
+  finance.RatesResponse:
+    properties:
+      current:
+        items:
+          $ref: '#/definitions/finance.CurrentRate'
+        type: array
+      history:
+        items:
+          $ref: '#/definitions/finance.RateResponse'
+        type: array
+    type: object
+  finance.RevenueLine:
+    properties:
+      bookings:
+        type: integer
+      commission:
+        description: platform revenue (after platform-funded coupons)
+        type: integer
+      discounts:
+        description: coupons funded by the platform
+        type: integer
+      gross:
+        description: what travellers paid
+        type: integer
+      provider_share:
+        description: guides' / hotels' share
+        type: integer
+    type: object
+  finance.RevenueResponse:
+    properties:
+      guide_month:
+        $ref: '#/definitions/finance.RevenueLine'
+      guide_total:
+        $ref: '#/definitions/finance.RevenueLine'
+      hotel_month:
+        $ref: '#/definitions/finance.RevenueLine'
+      hotel_total:
+        $ref: '#/definitions/finance.RevenueLine'
+      month:
+        type: string
+    type: object
+  finance.SetRateRequest:
+    properties:
+      percent:
+        example: 20
+        maximum: 50
+        minimum: 0
+        type: number
+      reason:
+        example: 'Winter campaign: lower guide fee'
+        maxLength: 300
+        minLength: 5
+        type: string
+    required:
+    - reason
+    type: object
   http.APIVersion:
     properties:
       base_path:
@@ -3963,6 +4375,125 @@ definitions:
         example: Bangladesh
         type: string
     type: object
+  ops.ActionPage:
+    properties:
+      items:
+        items:
+          $ref: '#/definitions/ops.ActionResponse'
+        type: array
+      meta:
+        $ref: '#/definitions/response.PageMeta'
+    type: object
+  ops.ActionResponse:
+    properties:
+      action:
+        example: hotel.confirmed
+        type: string
+      admin:
+        $ref: '#/definitions/ops.StaffRef'
+      created_at:
+        type: string
+      id:
+        type: string
+      meta:
+        additionalProperties: {}
+        type: object
+      note:
+        type: string
+      related_id:
+        description: e.g. the guide booking a hotel was confirmed for
+        type: string
+      target_code:
+        type: string
+      target_id:
+        type: string
+      target_type:
+        example: hotel_booking
+        type: string
+    type: object
+  ops.StaffRef:
+    properties:
+      avatar_url:
+        type: string
+      email:
+        type: string
+      full_name:
+        type: string
+      id:
+        type: string
+    type: object
+  ops.Target:
+    properties:
+      monthly_hotel_checks:
+        example: 30
+        type: integer
+      monthly_tours:
+        example: 20
+        type: integer
+    type: object
+  ops.TargetRequest:
+    properties:
+      monthly_hotel_checks:
+        example: 30
+        maximum: 10000
+        minimum: 0
+        type: integer
+      monthly_tours:
+        example: 20
+        maximum: 10000
+        minimum: 0
+        type: integer
+    type: object
+  ops.TeamMember:
+    properties:
+      admin:
+        $ref: '#/definitions/ops.StaffRef'
+      counts:
+        additionalProperties:
+          format: int64
+          type: integer
+        description: action → count this month
+        type: object
+      hotel_checks_done:
+        type: integer
+      last_login_at:
+        type: string
+      reports_to:
+        type: string
+      staff_role:
+        type: string
+      status:
+        type: string
+      target:
+        $ref: '#/definitions/ops.Target'
+      total:
+        type: integer
+      tours_done:
+        description: ToursDone = tour.completed; HotelChecksDone = hotel.confirmed
+          + hotel.issue (calls made)
+        type: integer
+    type: object
+  ops.TeamResponse:
+    properties:
+      from:
+        example: "2026-12-01"
+        type: string
+      members:
+        items:
+          $ref: '#/definitions/ops.TeamMember'
+        type: array
+      month:
+        example: 2026-12
+        type: string
+      to:
+        example: "2026-12-31"
+        type: string
+      totals:
+        additionalProperties:
+          format: int64
+          type: integer
+        type: object
+    type: object
   response.Body:
     properties:
       data: {}
@@ -4026,6 +4557,854 @@ definitions:
       total_pages:
         example: 3
         type: integer
+    type: object
+  shared.PermissionDef:
+    properties:
+      key:
+        type: string
+      label:
+        type: string
+      sensitive:
+        description: Sensitive permissions move money or personal documents — shown
+          with a warning in the matrix.
+        type: boolean
+    type: object
+  shared.PermissionModule:
+    properties:
+      description:
+        type: string
+      key:
+        type: string
+      label:
+        type: string
+      permissions:
+        items:
+          $ref: '#/definitions/shared.PermissionDef'
+        type: array
+    type: object
+  staff.AuditPage:
+    properties:
+      items:
+        items:
+          $ref: '#/definitions/staff.AuditResponse'
+        type: array
+      meta:
+        $ref: '#/definitions/response.PageMeta'
+    type: object
+  staff.AuditResponse:
+    properties:
+      actor:
+        $ref: '#/definitions/staff.PersonRef'
+      after:
+        additionalProperties: {}
+        type: object
+      before:
+        additionalProperties: {}
+        type: object
+      created_at:
+        type: string
+      event:
+        type: string
+      id:
+        type: string
+      ip_address:
+        type: string
+      target:
+        $ref: '#/definitions/staff.PersonRef'
+    type: object
+  staff.CreateRequest:
+    properties:
+      email:
+        example: admin1@cholobangladesh.com
+        maxLength: 254
+        type: string
+      full_name:
+        example: Nusrat Jahan
+        maxLength: 100
+        minLength: 2
+        type: string
+      password:
+        example: Secret123
+        type: string
+      phone:
+        example: "01712345678"
+        maxLength: 20
+        type: string
+      reports_to:
+        description: master admin of a super admin
+        type: string
+      staff_role:
+        enum:
+        - ceo
+        - master_admin
+        - super_admin
+        example: super_admin
+        type: string
+      title:
+        example: Support — Cox's Bazar
+        maxLength: 80
+        type: string
+    required:
+    - email
+    - full_name
+    - password
+    - staff_role
+    type: object
+  staff.MeResponse:
+    properties:
+      id:
+        type: string
+      permissions:
+        items:
+          type: string
+        type: array
+      reports_to:
+        $ref: '#/definitions/staff.PersonRef'
+      role_label:
+        type: string
+      staff_role:
+        type: string
+      team_size:
+        type: integer
+      title:
+        type: string
+    type: object
+  staff.MemberPage:
+    properties:
+      items:
+        items:
+          $ref: '#/definitions/staff.MemberResponse'
+        type: array
+      meta:
+        $ref: '#/definitions/response.PageMeta'
+    type: object
+  staff.MemberResponse:
+    properties:
+      avatar_url:
+        type: string
+      can_ban:
+        type: boolean
+      can_delete:
+        type: boolean
+      can_edit:
+        description: What the CALLER may do with this member (drives the buttons in
+          the console).
+        type: boolean
+      created_at:
+        type: string
+      created_by:
+        $ref: '#/definitions/staff.PersonRef'
+      email:
+        type: string
+      full_name:
+        type: string
+      id:
+        type: string
+      last_login_at:
+        type: string
+      phone:
+        type: string
+      reports_to:
+        $ref: '#/definitions/staff.PersonRef'
+      staff_role:
+        type: string
+      status:
+        type: string
+      team_size:
+        type: integer
+      title:
+        type: string
+      username:
+        type: string
+    type: object
+  staff.MoveTeamRequest:
+    properties:
+      to:
+        description: the master admin who takes over the team
+        type: string
+    required:
+    - to
+    type: object
+  staff.OrgMaster:
+    properties:
+      member:
+        $ref: '#/definitions/staff.MemberResponse'
+      team:
+        items:
+          $ref: '#/definitions/staff.MemberResponse'
+        type: array
+    type: object
+  staff.OrgResponse:
+    properties:
+      ceos:
+        items:
+          $ref: '#/definitions/staff.MemberResponse'
+        type: array
+      masters:
+        items:
+          $ref: '#/definitions/staff.OrgMaster'
+        type: array
+      unassigned:
+        description: super admins whose master is gone (should be empty)
+        items:
+          $ref: '#/definitions/staff.MemberResponse'
+        type: array
+    type: object
+  staff.PersonRef:
+    properties:
+      avatar_url:
+        type: string
+      email:
+        type: string
+      full_name:
+        type: string
+      id:
+        type: string
+      staff_role:
+        type: string
+    type: object
+  staff.RolePermissionsRequest:
+    properties:
+      permissions:
+        items:
+          type: string
+        maxItems: 100
+        type: array
+    type: object
+  staff.RoleResponse:
+    properties:
+      description:
+        type: string
+      editable:
+        description: false for the CEO (always everything)
+        type: boolean
+      label:
+        type: string
+      members:
+        type: integer
+      permissions:
+        items:
+          type: string
+        type: array
+      rank:
+        type: integer
+      role:
+        type: string
+    type: object
+  staff.RolesResponse:
+    properties:
+      modules:
+        items:
+          $ref: '#/definitions/shared.PermissionModule'
+        type: array
+      roles:
+        items:
+          $ref: '#/definitions/staff.RoleResponse'
+        type: array
+    type: object
+  staff.StatusRequest:
+    properties:
+      active:
+        type: boolean
+      reason:
+        example: Left the company
+        maxLength: 300
+        minLength: 3
+        type: string
+    required:
+    - reason
+    type: object
+  staff.UpdateRequest:
+    properties:
+      full_name:
+        maxLength: 100
+        minLength: 2
+        type: string
+      reports_to:
+        type: string
+      staff_role:
+        enum:
+        - ceo
+        - master_admin
+        - super_admin
+        type: string
+      title:
+        maxLength: 80
+        type: string
+    type: object
+  traveller.MonthSpend:
+    properties:
+      hotels:
+        type: integer
+      label:
+        example: Dec
+        type: string
+      month:
+        example: 2026-12
+        type: string
+      tours:
+        type: integer
+    type: object
+  traveller.Overview:
+    properties:
+      next:
+        $ref: '#/definitions/traveller.Trip'
+      places_visited:
+        type: integer
+      reviews:
+        items:
+          $ref: '#/definitions/traveller.Review'
+        type: array
+      reviews_written:
+        type: integer
+      saved:
+        description: coupon discounts on paid bookings
+        type: integer
+      spending:
+        description: last 6 months
+        items:
+          $ref: '#/definitions/traveller.MonthSpend'
+        type: array
+      spent:
+        description: paid tours + paid stays (৳)
+        type: integer
+      stays:
+        $ref: '#/definitions/traveller.StayCounts'
+      to_review:
+        items:
+          $ref: '#/definitions/traveller.Trip'
+        type: array
+      tours:
+        $ref: '#/definitions/traveller.TourCounts'
+      upcoming:
+        items:
+          $ref: '#/definitions/traveller.Trip'
+        type: array
+    type: object
+  traveller.Review:
+    properties:
+      booking_id:
+        type: string
+      comment:
+        type: string
+      created_at:
+        type: string
+      id:
+        type: string
+      image:
+        type: string
+      kind:
+        description: tour | stay
+        type: string
+      place:
+        type: string
+      rating:
+        description: hotel reviews can be half stars (3.5)
+        type: number
+      reply:
+        type: string
+      target:
+        description: guide / hotel name
+        type: string
+      title:
+        type: string
+    type: object
+  traveller.StayCounts:
+    properties:
+      cancelled:
+        description: cancelled / declined / expired / no-show
+        type: integer
+      completed:
+        description: stayed
+        type: integer
+      total:
+        type: integer
+      upcoming:
+        description: confirmed / checked in
+        type: integer
+      waiting:
+        description: requested / waiting for payment
+        type: integer
+    type: object
+  traveller.TourCounts:
+    properties:
+      cancelled:
+        description: cancelled / declined
+        type: integer
+      completed:
+        description: done
+        type: integer
+      pending:
+        description: waiting for the guide
+        type: integer
+      total:
+        type: integer
+      upcoming:
+        description: accepted, not finished
+        type: integer
+    type: object
+  traveller.Trip:
+    properties:
+      amount:
+        type: integer
+      can_pay:
+        type: boolean
+      code:
+        type: string
+      end:
+        type: string
+      id:
+        type: string
+      image:
+        type: string
+      kind:
+        description: tour | stay
+        type: string
+      payment_status:
+        type: string
+      place:
+        type: string
+      start:
+        type: string
+      status:
+        type: string
+      subtitle:
+        description: guide name / room
+        type: string
+      title:
+        type: string
+    type: object
+  wallet.Balances:
+    properties:
+      available:
+        description: can be withdrawn now
+        type: integer
+      awaiting_review:
+        description: tour finished, waiting for a master admin
+        type: integer
+      earned:
+        description: released, all time
+        type: integer
+      in_escrow:
+        description: paid, tour not finished yet
+        type: integer
+      in_withdrawal:
+        description: requested, not paid yet
+        type: integer
+      withdrawn:
+        description: paid out, all time
+        type: integer
+    type: object
+  wallet.DashboardResponse:
+    properties:
+      balances:
+        $ref: '#/definitions/wallet.Balances'
+      can_withdraw:
+        type: boolean
+      earnings:
+        items:
+          $ref: '#/definitions/wallet.EarningResponse'
+        type: array
+      min_withdrawal:
+        type: integer
+      month:
+        $ref: '#/definitions/wallet.MonthStats'
+      payout_account:
+        $ref: '#/definitions/wallet.PayoutAccountResponse'
+      why_not:
+        type: string
+      withdrawals:
+        items:
+          $ref: '#/definitions/wallet.WithdrawalResponse'
+        type: array
+    type: object
+  wallet.DecisionRequest:
+    properties:
+      note:
+        example: Called the traveller — tour went well
+        maxLength: 500
+        minLength: 5
+        type: string
+    required:
+    - note
+    type: object
+  wallet.EarningPage:
+    properties:
+      items:
+        items:
+          $ref: '#/definitions/wallet.EarningResponse'
+        type: array
+      meta:
+        $ref: '#/definitions/response.PageMeta'
+    type: object
+  wallet.EarningResponse:
+    properties:
+      amount:
+        type: integer
+      booking_code:
+        type: string
+      booking_id:
+        type: string
+      booking_status:
+        type: string
+      commission:
+        type: integer
+      commission_percent:
+        type: number
+      created_at:
+        type: string
+      decided_at:
+        type: string
+      decided_by:
+        type: string
+      gross:
+        type: integer
+      guide_id:
+        description: admin
+        type: string
+      guide_name:
+        description: admin
+        type: string
+      id:
+        type: string
+      integrity_ok:
+        description: admin
+        type: boolean
+      note:
+        type: string
+      state:
+        description: 'State: for pending ones — "in_escrow" (tour not finished) or
+          "ready" (waiting for a master admin)'
+        type: string
+      status:
+        description: pending | released | reversed
+        type: string
+      tour_end:
+        type: string
+      tour_title:
+        type: string
+      traveller:
+        type: string
+    type: object
+  wallet.LedgerEntry:
+    properties:
+      amount:
+        type: integer
+      balance_after:
+        type: integer
+      created_at:
+        type: string
+      kind:
+        type: string
+      note:
+        type: string
+      ref_id:
+        type: string
+      ref_type:
+        type: string
+      seq:
+        type: integer
+    type: object
+  wallet.MonthStats:
+    properties:
+      bookings:
+        description: new bookings this month
+        type: integer
+      commission:
+        description: CholoBangladesh fee
+        type: integer
+      completed:
+        description: tours completed this month
+        type: integer
+      earnings:
+        description: your share
+        type: integer
+      gross:
+        description: travellers paid
+        type: integer
+      month:
+        type: string
+      paid_tours:
+        description: payments confirmed this month
+        type: integer
+    type: object
+  wallet.PaidRequest:
+    properties:
+      note:
+        maxLength: 500
+        type: string
+      transaction_id:
+        example: 9KD7AB2X1Q
+        maxLength: 64
+        minLength: 4
+        type: string
+    required:
+    - transaction_id
+    type: object
+  wallet.PayoutAccountRequest:
+    properties:
+      account_name:
+        example: Rahim Uddin
+        maxLength: 100
+        minLength: 2
+        type: string
+      account_number:
+        example: "01711000001"
+        maxLength: 30
+        minLength: 6
+        type: string
+      bank_name:
+        example: BRAC Bank
+        maxLength: 100
+        type: string
+      branch:
+        example: Gulshan
+        maxLength: 100
+        type: string
+      method:
+        enum:
+        - bkash
+        - nagad
+        - rocket
+        - upay
+        - bank
+        example: bkash
+        type: string
+      password:
+        description: re-authentication
+        maxLength: 128
+        type: string
+      routing_number:
+        example: "060261726"
+        maxLength: 20
+        type: string
+    required:
+    - account_name
+    - account_number
+    - method
+    - password
+    type: object
+  wallet.PayoutAccountResponse:
+    properties:
+      account_name:
+        type: string
+      bank_name:
+        type: string
+      branch:
+        type: string
+      cooldown_until:
+        description: withdrawals paused until then
+        type: string
+      masked:
+        example: •••• 0001
+        type: string
+      method:
+        type: string
+      updated_at:
+        type: string
+    type: object
+  wallet.RejectRequest:
+    properties:
+      reason:
+        example: Account name does not match the guide
+        maxLength: 300
+        minLength: 5
+        type: string
+    required:
+    - reason
+    type: object
+  wallet.StatsBucket:
+    properties:
+      bookings:
+        description: new bookings created
+        type: integer
+      earnings:
+        description: guide's share of confirmed payments (৳)
+        type: integer
+      label:
+        example: Dec
+        type: string
+      paid:
+        description: payments confirmed
+        type: integer
+      start:
+        description: first day of the bucket (Dhaka time)
+        example: "2026-12-01"
+        type: string
+    type: object
+  wallet.StatsResponse:
+    properties:
+      buckets:
+        items:
+          $ref: '#/definitions/wallet.StatsBucket'
+        type: array
+      range:
+        description: day | week | month | year
+        type: string
+      totals:
+        allOf:
+        - $ref: '#/definitions/wallet.StatusCounts'
+        description: all time
+    type: object
+  wallet.StatusCounts:
+    properties:
+      accepted:
+        type: integer
+      cancelled:
+        description: cancelled + declined
+        type: integer
+      completed:
+        type: integer
+      pending:
+        type: integer
+      total:
+        type: integer
+    type: object
+  wallet.SummaryResponse:
+    properties:
+      escrow_amount:
+        type: integer
+      escrow_count:
+        type: integer
+      paid_this_month:
+        type: integer
+      ready_amount:
+        type: integer
+      ready_count:
+        type: integer
+      requested_amount:
+        type: integer
+      requested_count:
+        type: integer
+      wallets_total:
+        description: sum of all available balances
+        type: integer
+    type: object
+  wallet.WalletDetail:
+    properties:
+      balances:
+        $ref: '#/definitions/wallet.Balances'
+      chain_error:
+        type: string
+      chain_ok:
+        type: boolean
+      earnings:
+        items:
+          $ref: '#/definitions/wallet.EarningResponse'
+        type: array
+      email:
+        type: string
+      entries:
+        type: integer
+      guide_id:
+        type: string
+      guide_name:
+        type: string
+      has_payout_account:
+        type: boolean
+      ledger:
+        items:
+          $ref: '#/definitions/wallet.LedgerEntry'
+        type: array
+      payout_account:
+        $ref: '#/definitions/wallet.PayoutAccountResponse'
+      withdrawals:
+        items:
+          $ref: '#/definitions/wallet.WithdrawalResponse'
+        type: array
+    type: object
+  wallet.WalletPage:
+    properties:
+      items:
+        items:
+          $ref: '#/definitions/wallet.WalletRow'
+        type: array
+      meta:
+        $ref: '#/definitions/response.PageMeta'
+    type: object
+  wallet.WalletRow:
+    properties:
+      balances:
+        $ref: '#/definitions/wallet.Balances'
+      email:
+        type: string
+      entries:
+        type: integer
+      guide_id:
+        type: string
+      guide_name:
+        type: string
+      has_payout_account:
+        type: boolean
+    type: object
+  wallet.WithdrawRequest:
+    properties:
+      amount:
+        example: 2000
+        minimum: 1
+        type: integer
+      password:
+        maxLength: 128
+        type: string
+    required:
+    - amount
+    - password
+    type: object
+  wallet.WithdrawalPage:
+    properties:
+      items:
+        items:
+          $ref: '#/definitions/wallet.WithdrawalResponse'
+        type: array
+      meta:
+        $ref: '#/definitions/response.PageMeta'
+    type: object
+  wallet.WithdrawalResponse:
+    properties:
+      account_name:
+        type: string
+      admin_note:
+        type: string
+      amount:
+        type: integer
+      bank_name:
+        type: string
+      branch:
+        type: string
+      code:
+        type: string
+      guide_id:
+        type: string
+      guide_name:
+        type: string
+      guide_phone:
+        type: string
+      id:
+        type: string
+      integrity_ok:
+        type: boolean
+      masked:
+        type: string
+      method:
+        type: string
+      reject_reason:
+        type: string
+      requested_at:
+        type: string
+      reviewed_at:
+        type: string
+      reviewed_by:
+        type: string
+      routing_number:
+        type: string
+      shared_account:
+        description: 'admin: how many OTHER guides use the same payout account number
+          (fraud signal)'
+        type: integer
+      status:
+        type: string
+      transaction_id:
+        type: string
     type: object
 info:
   contact:
@@ -4119,6 +5498,10 @@ paths:
         in: query
         name: from
         type: string
+      - example: 0193a0c4-9f7e-7c2a-a1d3-5f2b9c8e4d10
+        in: query
+        name: guide_id
+        type: string
       - enum:
         - unpaid
         - submitted
@@ -4141,6 +5524,12 @@ paths:
       - example: "2026-12-31"
         in: query
         name: to
+        type: string
+      - description: 'Admin only (GET /admin/bookings): every booking of one traveller
+          and/or one guide.'
+        example: 0193a0c4-9f7e-7c2a-a1d3-5f2b9c8e4d10
+        in: query
+        name: tourist_id
         type: string
       produces:
       - application/json
@@ -4236,6 +5625,304 @@ paths:
       summary: Complete a tour on the tourist's behalf (admin)
       tags:
       - 18. Admin · Marketplace
+  /admin/coupons:
+    get:
+      parameters:
+      - in: query
+        minimum: 1
+        name: district_id
+        type: integer
+      - in: query
+        maximum: 100
+        minimum: 1
+        name: limit
+        type: integer
+      - in: query
+        minimum: 1
+        name: page
+        type: integer
+      - in: query
+        maxLength: 100
+        name: q
+        type: string
+      - enum:
+        - live
+        - scheduled
+        - expired
+        - paused
+        in: query
+        name: state
+        type: string
+      produces:
+      - application/json
+      responses:
+        "200":
+          description: OK
+          schema:
+            allOf:
+            - $ref: '#/definitions/response.Body'
+            - properties:
+                data:
+                  $ref: '#/definitions/coupon.CouponPage'
+              type: object
+      security:
+      - BearerAuth: []
+      summary: Discount coupons with usage (coupons.view)
+      tags:
+      - 20. Coupons
+    post:
+      consumes:
+      - application/json
+      parameters:
+      - description: Coupon
+        in: body
+        name: body
+        required: true
+        schema:
+          $ref: '#/definitions/coupon.CouponRequest'
+      produces:
+      - application/json
+      responses:
+        "201":
+          description: Created
+          schema:
+            allOf:
+            - $ref: '#/definitions/response.Body'
+            - properties:
+                data:
+                  $ref: '#/definitions/coupon.CreatedResponse'
+              type: object
+      security:
+      - BearerAuth: []
+      summary: Create a district coupon (coupons.manage) — the plain code is returned
+        ONCE
+      tags:
+      - 20. Coupons
+  /admin/coupons/{id}:
+    delete:
+      parameters:
+      - description: Coupon ID
+        format: uuid
+        in: path
+        name: id
+        required: true
+        type: string
+      produces:
+      - application/json
+      responses:
+        "200":
+          description: OK
+          schema:
+            $ref: '#/definitions/response.Body'
+      security:
+      - BearerAuth: []
+      summary: Delete a coupon (coupons.manage)
+      tags:
+      - 20. Coupons
+    get:
+      parameters:
+      - description: Coupon ID
+        format: uuid
+        in: path
+        name: id
+        required: true
+        type: string
+      produces:
+      - application/json
+      responses:
+        "200":
+          description: OK
+          schema:
+            allOf:
+            - $ref: '#/definitions/response.Body'
+            - properties:
+                data:
+                  $ref: '#/definitions/coupon.CouponResponse'
+              type: object
+      security:
+      - BearerAuth: []
+      summary: One coupon (coupons.view)
+      tags:
+      - 20. Coupons
+    patch:
+      consumes:
+      - application/json
+      parameters:
+      - description: Coupon ID
+        format: uuid
+        in: path
+        name: id
+        required: true
+        type: string
+      - description: Changes
+        in: body
+        name: body
+        required: true
+        schema:
+          $ref: '#/definitions/coupon.UpdateRequest'
+      produces:
+      - application/json
+      responses:
+        "200":
+          description: OK
+          schema:
+            allOf:
+            - $ref: '#/definitions/response.Body'
+            - properties:
+                data:
+                  $ref: '#/definitions/coupon.CouponResponse'
+              type: object
+      security:
+      - BearerAuth: []
+      summary: Edit / pause / resume a coupon (coupons.manage)
+      tags:
+      - 20. Coupons
+  /admin/coupons/{id}/redemptions:
+    get:
+      parameters:
+      - description: Coupon ID
+        format: uuid
+        in: path
+        name: id
+        required: true
+        type: string
+      - description: Page
+        in: query
+        name: page
+        type: integer
+      produces:
+      - application/json
+      responses:
+        "200":
+          description: OK
+          schema:
+            allOf:
+            - $ref: '#/definitions/response.Body'
+            - properties:
+                data:
+                  $ref: '#/definitions/coupon.RedemptionPage'
+              type: object
+      security:
+      - BearerAuth: []
+      summary: Bookings that used this coupon (coupons.view)
+      tags:
+      - 20. Coupons
+  /admin/coupons/{id}/rotate:
+    post:
+      consumes:
+      - application/json
+      parameters:
+      - description: Coupon ID
+        format: uuid
+        in: path
+        name: id
+        required: true
+        type: string
+      - description: '{\'
+        in: body
+        name: body
+        schema:
+          additionalProperties:
+            type: string
+          type: object
+      produces:
+      - application/json
+      responses:
+        "200":
+          description: OK
+          schema:
+            allOf:
+            - $ref: '#/definitions/response.Body'
+            - properties:
+                data:
+                  $ref: '#/definitions/coupon.CreatedResponse'
+              type: object
+      security:
+      - BearerAuth: []
+      summary: Give a coupon a new code (old code stops at once; new code returned
+        ONCE)
+      tags:
+      - 20. Coupons
+  /admin/finance/commission:
+    get:
+      produces:
+      - application/json
+      responses:
+        "200":
+          description: OK
+          schema:
+            allOf:
+            - $ref: '#/definitions/response.Body'
+            - properties:
+                data:
+                  $ref: '#/definitions/finance.RatesResponse'
+              type: object
+      security:
+      - BearerAuth: []
+      summary: 'Platform commission: current rates (guide / hotel) and their signed
+        history'
+      tags:
+      - 21. Finance
+  /admin/finance/commission/{kind}:
+    put:
+      consumes:
+      - application/json
+      description: |-
+        Appends a new signed rate. Guide bookings use it from their next confirmed payment; for hotels it
+        also moves every hotel without its own negotiated rate (their next booking requests).
+      parameters:
+      - description: guide | hotel
+        in: path
+        name: kind
+        required: true
+        type: string
+      - description: New percent + reason
+        in: body
+        name: body
+        required: true
+        schema:
+          $ref: '#/definitions/finance.SetRateRequest'
+      produces:
+      - application/json
+      responses:
+        "200":
+          description: OK
+          schema:
+            allOf:
+            - $ref: '#/definitions/response.Body'
+            - properties:
+                data:
+                  $ref: '#/definitions/finance.RatesResponse'
+              type: object
+      security:
+      - BearerAuth: []
+      summary: Change the platform commission (finance.commission — CEO by default)
+      tags:
+      - 21. Finance
+  /admin/finance/revenue:
+    get:
+      parameters:
+      - description: 'YYYY-MM (default: this month)'
+        in: query
+        name: month
+        type: string
+      produces:
+      - application/json
+      responses:
+        "200":
+          description: OK
+          schema:
+            allOf:
+            - $ref: '#/definitions/response.Body'
+            - properties:
+                data:
+                  $ref: '#/definitions/finance.RevenueResponse'
+              type: object
+      security:
+      - BearerAuth: []
+      summary: Platform revenue from commission (month + all time)
+      tags:
+      - 21. Finance
   /admin/gigs:
     get:
       parameters:
@@ -4513,6 +6200,115 @@ paths:
       summary: Grant extra gig slots to a guide
       tags:
       - 18. Admin · Marketplace
+  /admin/ops/actions:
+    get:
+      parameters:
+      - description: tour.completed | tour.cancelled | hotel.confirmed | hotel.issue
+          | hotel.cancelled | chat.message
+        in: query
+        maxLength: 40
+        name: action
+        type: string
+      - in: query
+        name: admin_id
+        type: string
+      - in: query
+        maximum: 100
+        minimum: 1
+        name: limit
+        type: integer
+      - example: 2026-12
+        in: query
+        name: month
+        type: string
+      - in: query
+        minimum: 1
+        name: page
+        type: integer
+      - collectionFormat: csv
+        description: One or more booking / hotel-booking ids (repeat or comma-separate).
+          Also matches actions linked to them.
+        in: query
+        items:
+          type: string
+        maxItems: 50
+        name: target_id
+        type: array
+      produces:
+      - application/json
+      responses:
+        "200":
+          description: OK
+          schema:
+            allOf:
+            - $ref: '#/definitions/response.Body'
+            - properties:
+                data:
+                  $ref: '#/definitions/ops.ActionPage'
+              type: object
+      security:
+      - BearerAuth: []
+      summary: Staff activity log (who completed / cancelled / confirmed what)
+      tags:
+      - 18. Admin · Marketplace
+  /admin/ops/team:
+    get:
+      parameters:
+      - description: 'YYYY-MM (default: this month, Dhaka time)'
+        in: query
+        name: month
+        type: string
+      produces:
+      - application/json
+      responses:
+        "200":
+          description: OK
+          schema:
+            allOf:
+            - $ref: '#/definitions/response.Body'
+            - properties:
+                data:
+                  $ref: '#/definitions/ops.TeamResponse'
+              type: object
+      security:
+      - BearerAuth: []
+      summary: 'Admin team: this month''s work per admin vs. their targets'
+      tags:
+      - 18. Admin · Marketplace
+  /admin/ops/team/{id}/target:
+    put:
+      consumes:
+      - application/json
+      parameters:
+      - description: Admin user ID
+        format: uuid
+        in: path
+        name: id
+        required: true
+        type: string
+      - description: Targets
+        in: body
+        name: body
+        required: true
+        schema:
+          $ref: '#/definitions/ops.TargetRequest'
+      produces:
+      - application/json
+      responses:
+        "200":
+          description: OK
+          schema:
+            allOf:
+            - $ref: '#/definitions/response.Body'
+            - properties:
+                data:
+                  $ref: '#/definitions/ops.Target'
+              type: object
+      security:
+      - BearerAuth: []
+      summary: Set an admin's monthly targets
+      tags:
+      - 18. Admin · Marketplace
   /admin/payment-methods:
     get:
       produces:
@@ -4727,6 +6523,304 @@ paths:
       summary: Verify a payment (booking becomes paid)
       tags:
       - 18. Admin · Marketplace
+  /admin/payouts/earnings:
+    get:
+      parameters:
+      - description: Filter
+        in: query
+        name: state
+        type: string
+      - description: One guide
+        in: query
+        name: guide_id
+        type: string
+      - description: Page
+        in: query
+        name: page
+        type: integer
+      produces:
+      - application/json
+      responses:
+        "200":
+          description: OK
+          schema:
+            allOf:
+            - $ref: '#/definitions/response.Body'
+            - properties:
+                data:
+                  $ref: '#/definitions/wallet.EarningPage'
+              type: object
+      security:
+      - BearerAuth: []
+      summary: 'Guide earnings (state: ready | in_escrow | released | reversed)'
+      tags:
+      - 22. Guide wallet & payouts
+  /admin/payouts/earnings/{id}/release:
+    post:
+      consumes:
+      - application/json
+      parameters:
+      - description: Earning ID
+        format: uuid
+        in: path
+        name: id
+        required: true
+        type: string
+      - description: What was checked
+        in: body
+        name: body
+        required: true
+        schema:
+          $ref: '#/definitions/wallet.DecisionRequest'
+      produces:
+      - application/json
+      responses:
+        "200":
+          description: OK
+          schema:
+            allOf:
+            - $ref: '#/definitions/response.Body'
+            - properties:
+                data:
+                  $ref: '#/definitions/wallet.EarningResponse'
+              type: object
+      security:
+      - BearerAuth: []
+      summary: Release a finished tour's earning into the guide's wallet (payouts.review)
+      tags:
+      - 22. Guide wallet & payouts
+  /admin/payouts/earnings/{id}/reverse:
+    post:
+      consumes:
+      - application/json
+      parameters:
+      - description: Earning ID
+        format: uuid
+        in: path
+        name: id
+        required: true
+        type: string
+      - description: Reason
+        in: body
+        name: body
+        required: true
+        schema:
+          $ref: '#/definitions/wallet.DecisionRequest'
+      produces:
+      - application/json
+      responses:
+        "200":
+          description: OK
+          schema:
+            allOf:
+            - $ref: '#/definitions/response.Body'
+            - properties:
+                data:
+                  $ref: '#/definitions/wallet.EarningResponse'
+              type: object
+      security:
+      - BearerAuth: []
+      summary: Reverse an earning in escrow (refund / dispute) (payouts.review)
+      tags:
+      - 22. Guide wallet & payouts
+  /admin/payouts/summary:
+    get:
+      produces:
+      - application/json
+      responses:
+        "200":
+          description: OK
+          schema:
+            allOf:
+            - $ref: '#/definitions/response.Body'
+            - properties:
+                data:
+                  $ref: '#/definitions/wallet.SummaryResponse'
+              type: object
+      security:
+      - BearerAuth: []
+      summary: 'Payout work queues: earnings ready to release, withdrawals to pay'
+      tags:
+      - 22. Guide wallet & payouts
+  /admin/payouts/wallets:
+    get:
+      parameters:
+      - description: Name or email
+        in: query
+        name: q
+        type: string
+      - description: Page
+        in: query
+        name: page
+        type: integer
+      produces:
+      - application/json
+      responses:
+        "200":
+          description: OK
+          schema:
+            allOf:
+            - $ref: '#/definitions/response.Body'
+            - properties:
+                data:
+                  $ref: '#/definitions/wallet.WalletPage'
+              type: object
+      security:
+      - BearerAuth: []
+      summary: All guide wallets
+      tags:
+      - 22. Guide wallet & payouts
+  /admin/payouts/wallets/{id}:
+    get:
+      parameters:
+      - description: Guide user ID
+        format: uuid
+        in: path
+        name: id
+        required: true
+        type: string
+      produces:
+      - application/json
+      responses:
+        "200":
+          description: OK
+          schema:
+            allOf:
+            - $ref: '#/definitions/response.Body'
+            - properties:
+                data:
+                  $ref: '#/definitions/wallet.WalletDetail'
+              type: object
+      security:
+      - BearerAuth: []
+      summary: 'One guide''s wallet: balances, payout account, ledger with chain check,
+        earnings, withdrawals'
+      tags:
+      - 22. Guide wallet & payouts
+  /admin/payouts/withdrawals:
+    get:
+      parameters:
+      - description: Filter
+        in: query
+        name: status
+        type: string
+      - description: Page
+        in: query
+        name: page
+        type: integer
+      produces:
+      - application/json
+      responses:
+        "200":
+          description: OK
+          schema:
+            allOf:
+            - $ref: '#/definitions/response.Body'
+            - properties:
+                data:
+                  $ref: '#/definitions/wallet.WithdrawalPage'
+              type: object
+      security:
+      - BearerAuth: []
+      summary: 'Guide withdrawals (status: requested | paid | rejected | cancelled)'
+      tags:
+      - 22. Guide wallet & payouts
+  /admin/payouts/withdrawals/{id}/account:
+    get:
+      parameters:
+      - description: Withdrawal ID
+        format: uuid
+        in: path
+        name: id
+        required: true
+        type: string
+      produces:
+      - application/json
+      responses:
+        "200":
+          description: OK
+          schema:
+            allOf:
+            - $ref: '#/definitions/response.Body'
+            - properties:
+                data:
+                  additionalProperties:
+                    type: string
+                  type: object
+              type: object
+      security:
+      - BearerAuth: []
+      summary: Show the full payout account number of a withdrawal (payouts.pay, audited)
+      tags:
+      - 22. Guide wallet & payouts
+  /admin/payouts/withdrawals/{id}/paid:
+    post:
+      consumes:
+      - application/json
+      parameters:
+      - description: Withdrawal ID
+        format: uuid
+        in: path
+        name: id
+        required: true
+        type: string
+      - description: Transaction id
+        in: body
+        name: body
+        required: true
+        schema:
+          $ref: '#/definitions/wallet.PaidRequest'
+      produces:
+      - application/json
+      responses:
+        "200":
+          description: OK
+          schema:
+            allOf:
+            - $ref: '#/definitions/response.Body'
+            - properties:
+                data:
+                  $ref: '#/definitions/wallet.WithdrawalResponse'
+              type: object
+      security:
+      - BearerAuth: []
+      summary: Mark a withdrawal paid with the bKash / bank transaction id (payouts.pay)
+      tags:
+      - 22. Guide wallet & payouts
+  /admin/payouts/withdrawals/{id}/reject:
+    post:
+      consumes:
+      - application/json
+      parameters:
+      - description: Withdrawal ID
+        format: uuid
+        in: path
+        name: id
+        required: true
+        type: string
+      - description: Reason
+        in: body
+        name: body
+        required: true
+        schema:
+          $ref: '#/definitions/wallet.RejectRequest'
+      produces:
+      - application/json
+      responses:
+        "200":
+          description: OK
+          schema:
+            allOf:
+            - $ref: '#/definitions/response.Body'
+            - properties:
+                data:
+                  $ref: '#/definitions/wallet.WithdrawalResponse'
+              type: object
+      security:
+      - BearerAuth: []
+      summary: Reject a withdrawal — the money returns to the guide's wallet (payouts.pay)
+      tags:
+      - 22. Guide wallet & payouts
   /admin/reviews:
     get:
       parameters:
@@ -4803,6 +6897,356 @@ paths:
       summary: Hide / show a review (ratings are recalculated)
       tags:
       - 18. Admin · Marketplace
+  /admin/staff:
+    get:
+      parameters:
+      - in: query
+        maximum: 100
+        minimum: 1
+        name: limit
+        type: integer
+      - in: query
+        minimum: 1
+        name: page
+        type: integer
+      - in: query
+        maxLength: 100
+        name: q
+        type: string
+      - in: query
+        name: reports_to
+        type: string
+      - enum:
+        - ceo
+        - master_admin
+        - super_admin
+        in: query
+        name: role
+        type: string
+      - enum:
+        - active
+        - suspended
+        in: query
+        name: status
+        type: string
+      produces:
+      - application/json
+      responses:
+        "200":
+          description: OK
+          schema:
+            allOf:
+            - $ref: '#/definitions/response.Body'
+            - properties:
+                data:
+                  $ref: '#/definitions/staff.MemberPage'
+              type: object
+      security:
+      - BearerAuth: []
+      summary: 'Staff members (scoped: master admins see their team)'
+      tags:
+      - 19. Admin · Staff & roles
+    post:
+      consumes:
+      - application/json
+      parameters:
+      - description: New staff member
+        in: body
+        name: body
+        required: true
+        schema:
+          $ref: '#/definitions/staff.CreateRequest'
+      produces:
+      - application/json
+      responses:
+        "201":
+          description: Created
+          schema:
+            allOf:
+            - $ref: '#/definitions/response.Body'
+            - properties:
+                data:
+                  $ref: '#/definitions/staff.MemberResponse'
+              type: object
+      security:
+      - BearerAuth: []
+      summary: 'Create a staff member (CEO: any role; master admin: super admins in
+        their team)'
+      tags:
+      - 19. Admin · Staff & roles
+  /admin/staff/{id}:
+    delete:
+      parameters:
+      - description: Staff user ID
+        format: uuid
+        in: path
+        name: id
+        required: true
+        type: string
+      produces:
+      - application/json
+      responses:
+        "200":
+          description: OK
+          schema:
+            $ref: '#/definitions/response.Body'
+      security:
+      - BearerAuth: []
+      summary: Delete a staff member (account is soft-deleted and signed out; history
+        is kept)
+      tags:
+      - 19. Admin · Staff & roles
+    get:
+      parameters:
+      - description: Staff user ID
+        format: uuid
+        in: path
+        name: id
+        required: true
+        type: string
+      produces:
+      - application/json
+      responses:
+        "200":
+          description: OK
+          schema:
+            allOf:
+            - $ref: '#/definitions/response.Body'
+            - properties:
+                data:
+                  $ref: '#/definitions/staff.MemberResponse'
+              type: object
+      security:
+      - BearerAuth: []
+      summary: One staff member
+      tags:
+      - 19. Admin · Staff & roles
+    patch:
+      consumes:
+      - application/json
+      parameters:
+      - description: Staff user ID
+        format: uuid
+        in: path
+        name: id
+        required: true
+        type: string
+      - description: Changes
+        in: body
+        name: body
+        required: true
+        schema:
+          $ref: '#/definitions/staff.UpdateRequest'
+      produces:
+      - application/json
+      responses:
+        "200":
+          description: OK
+          schema:
+            allOf:
+            - $ref: '#/definitions/response.Body'
+            - properties:
+                data:
+                  $ref: '#/definitions/staff.MemberResponse'
+              type: object
+      security:
+      - BearerAuth: []
+      summary: Edit a staff member (name, title, role, manager)
+      tags:
+      - 19. Admin · Staff & roles
+  /admin/staff/{id}/move-team:
+    post:
+      consumes:
+      - application/json
+      parameters:
+      - description: Current master admin ID
+        format: uuid
+        in: path
+        name: id
+        required: true
+        type: string
+      - description: New master admin
+        in: body
+        name: body
+        required: true
+        schema:
+          $ref: '#/definitions/staff.MoveTeamRequest'
+      produces:
+      - application/json
+      responses:
+        "200":
+          description: OK
+          schema:
+            allOf:
+            - $ref: '#/definitions/response.Body'
+            - properties:
+                data:
+                  additionalProperties:
+                    format: int64
+                    type: integer
+                  type: object
+              type: object
+      security:
+      - BearerAuth: []
+      summary: Move all super admins of a master admin to another master admin (CEO)
+      tags:
+      - 19. Admin · Staff & roles
+  /admin/staff/{id}/status:
+    patch:
+      consumes:
+      - application/json
+      parameters:
+      - description: Staff user ID
+        format: uuid
+        in: path
+        name: id
+        required: true
+        type: string
+      - description: Active + reason
+        in: body
+        name: body
+        required: true
+        schema:
+          $ref: '#/definitions/staff.StatusRequest'
+      produces:
+      - application/json
+      responses:
+        "200":
+          description: OK
+          schema:
+            allOf:
+            - $ref: '#/definitions/response.Body'
+            - properties:
+                data:
+                  $ref: '#/definitions/staff.MemberResponse'
+              type: object
+      security:
+      - BearerAuth: []
+      summary: Ban (suspend + sign out everywhere) or re-activate a staff member
+      tags:
+      - 19. Admin · Staff & roles
+  /admin/staff/audit:
+    get:
+      parameters:
+      - in: query
+        maximum: 100
+        minimum: 1
+        name: limit
+        type: integer
+      - in: query
+        minimum: 1
+        name: page
+        type: integer
+      - in: query
+        name: target_id
+        type: string
+      produces:
+      - application/json
+      responses:
+        "200":
+          description: OK
+          schema:
+            allOf:
+            - $ref: '#/definitions/response.Body'
+            - properties:
+                data:
+                  $ref: '#/definitions/staff.AuditPage'
+              type: object
+      security:
+      - BearerAuth: []
+      summary: Staff audit log (who created / changed / banned / deleted whom)
+      tags:
+      - 19. Admin · Staff & roles
+  /admin/staff/me:
+    get:
+      produces:
+      - application/json
+      responses:
+        "200":
+          description: OK
+          schema:
+            allOf:
+            - $ref: '#/definitions/response.Body'
+            - properties:
+                data:
+                  $ref: '#/definitions/staff.MeResponse'
+              type: object
+      security:
+      - BearerAuth: []
+      summary: My staff role, permissions and manager (drives the admin console menu)
+      tags:
+      - 19. Admin · Staff & roles
+  /admin/staff/org:
+    get:
+      produces:
+      - application/json
+      responses:
+        "200":
+          description: OK
+          schema:
+            allOf:
+            - $ref: '#/definitions/response.Body'
+            - properties:
+                data:
+                  $ref: '#/definitions/staff.OrgResponse'
+              type: object
+      security:
+      - BearerAuth: []
+      summary: 'Org chart: CEO → master admins → super admins'
+      tags:
+      - 19. Admin · Staff & roles
+  /admin/staff/roles:
+    get:
+      produces:
+      - application/json
+      responses:
+        "200":
+          description: OK
+          schema:
+            allOf:
+            - $ref: '#/definitions/response.Body'
+            - properties:
+                data:
+                  $ref: '#/definitions/staff.RolesResponse'
+              type: object
+      security:
+      - BearerAuth: []
+      summary: Roles and their permissions (+ the permission catalog by module)
+      tags:
+      - 19. Admin · Staff & roles
+  /admin/staff/roles/{role}:
+    put:
+      consumes:
+      - application/json
+      parameters:
+      - description: master_admin | super_admin
+        in: path
+        name: role
+        required: true
+        type: string
+      - description: Permission keys
+        in: body
+        name: body
+        required: true
+        schema:
+          $ref: '#/definitions/staff.RolePermissionsRequest'
+      produces:
+      - application/json
+      responses:
+        "200":
+          description: OK
+          schema:
+            allOf:
+            - $ref: '#/definitions/response.Body'
+            - properties:
+                data:
+                  $ref: '#/definitions/staff.RolesResponse'
+              type: object
+      security:
+      - BearerAuth: []
+      summary: Replace a role's permissions (CEO only; master_admin / super_admin)
+      tags:
+      - 19. Admin · Staff & roles
   /admin/transactions:
     get:
       description: Every checkout attempt with tourist, guide, gig, booking, amount,
@@ -6357,6 +8801,10 @@ paths:
         in: query
         name: from
         type: string
+      - example: 0193a0c4-9f7e-7c2a-a1d3-5f2b9c8e4d10
+        in: query
+        name: guide_id
+        type: string
       - enum:
         - unpaid
         - submitted
@@ -6379,6 +8827,12 @@ paths:
       - example: "2026-12-31"
         in: query
         name: to
+        type: string
+      - description: 'Admin only (GET /admin/bookings): every booking of one traveller
+          and/or one guide.'
+        example: 0193a0c4-9f7e-7c2a-a1d3-5f2b9c8e4d10
+        in: query
+        name: tourist_id
         type: string
       produces:
       - application/json
@@ -6406,6 +8860,10 @@ paths:
         in: query
         name: from
         type: string
+      - example: 0193a0c4-9f7e-7c2a-a1d3-5f2b9c8e4d10
+        in: query
+        name: guide_id
+        type: string
       - enum:
         - unpaid
         - submitted
@@ -6428,6 +8886,12 @@ paths:
       - example: "2026-12-31"
         in: query
         name: to
+        type: string
+      - description: 'Admin only (GET /admin/bookings): every booking of one traveller
+          and/or one guide.'
+        example: 0193a0c4-9f7e-7c2a-a1d3-5f2b9c8e4d10
+        in: query
+        name: tourist_id
         type: string
       produces:
       - application/json
@@ -7050,6 +9514,60 @@ paths:
       summary: My conversation with a guide
       tags:
       - 20. Messages
+  /coupons/apply:
+    post:
+      consumes:
+      - application/json
+      description: |-
+        The server checks the code, the district, the time window and the limits, then writes the
+        discount onto the booking. It is checked again right before payment.
+      parameters:
+      - description: Code + booking
+        in: body
+        name: body
+        required: true
+        schema:
+          $ref: '#/definitions/coupon.ApplyRequest'
+      produces:
+      - application/json
+      responses:
+        "200":
+          description: OK
+          schema:
+            allOf:
+            - $ref: '#/definitions/response.Body'
+            - properties:
+                data:
+                  $ref: '#/definitions/coupon.Quote'
+              type: object
+      security:
+      - BearerAuth: []
+      summary: Apply a district discount coupon to my unpaid booking
+      tags:
+      - 20. Coupons
+  /coupons/remove:
+    post:
+      consumes:
+      - application/json
+      parameters:
+      - description: Booking
+        in: body
+        name: body
+        required: true
+        schema:
+          $ref: '#/definitions/coupon.RemoveRequest'
+      produces:
+      - application/json
+      responses:
+        "200":
+          description: OK
+          schema:
+            $ref: '#/definitions/response.Body'
+      security:
+      - BearerAuth: []
+      summary: Remove the coupon from my unpaid booking (price is restored)
+      tags:
+      - 20. Coupons
   /geo/districts:
     get:
       description: Each district has `latitude`/`longitude` (for map markers) and
@@ -8779,6 +11297,26 @@ paths:
       summary: Content studio counters
       tags:
       - 12. Manage · Tourist spots
+  /me/overview:
+    get:
+      produces:
+      - application/json
+      responses:
+        "200":
+          description: OK
+          schema:
+            allOf:
+            - $ref: '#/definitions/response.Body'
+            - properties:
+                data:
+                  $ref: '#/definitions/traveller.Overview'
+              type: object
+      security:
+      - BearerAuth: []
+      summary: 'Traveller dashboard: tours & stays by state, next trip, upcoming,
+        spend, places, reviews to write, my reviews'
+      tags:
+      - 05. Account
   /messages/unread:
     get:
       produces:
@@ -9689,6 +12227,191 @@ paths:
       summary: Is a username free?
       tags:
       - 5. Me · Profile & account
+  /wallet/me:
+    get:
+      produces:
+      - application/json
+      responses:
+        "200":
+          description: OK
+          schema:
+            allOf:
+            - $ref: '#/definitions/response.Body'
+            - properties:
+                data:
+                  $ref: '#/definitions/wallet.DashboardResponse'
+              type: object
+      security:
+      - BearerAuth: []
+      summary: 'My wallet: available / escrow / awaiting review / in withdrawal, this
+        month, payout account, history'
+      tags:
+      - 22. Guide wallet & payouts
+  /wallet/me/earnings:
+    get:
+      parameters:
+      - description: Filter
+        in: query
+        name: state
+        type: string
+      - description: Page
+        in: query
+        name: page
+        type: integer
+      produces:
+      - application/json
+      responses:
+        "200":
+          description: OK
+          schema:
+            allOf:
+            - $ref: '#/definitions/response.Body'
+            - properties:
+                data:
+                  items:
+                    $ref: '#/definitions/wallet.EarningResponse'
+                  type: array
+              type: object
+      security:
+      - BearerAuth: []
+      summary: 'My earnings (state: in_escrow | ready | released | reversed)'
+      tags:
+      - 22. Guide wallet & payouts
+  /wallet/me/payout-account:
+    put:
+      consumes:
+      - application/json
+      description: The number is stored encrypted. Changing it pauses withdrawals
+        for 24 hours and notifies you.
+      parameters:
+      - description: Account + current password
+        in: body
+        name: body
+        required: true
+        schema:
+          $ref: '#/definitions/wallet.PayoutAccountRequest'
+      produces:
+      - application/json
+      responses:
+        "200":
+          description: OK
+          schema:
+            allOf:
+            - $ref: '#/definitions/response.Body'
+            - properties:
+                data:
+                  $ref: '#/definitions/wallet.PayoutAccountResponse'
+              type: object
+      security:
+      - BearerAuth: []
+      summary: Save my payout account (bKash / Nagad / Rocket / Upay / bank) — password
+        required
+      tags:
+      - 22. Guide wallet & payouts
+  /wallet/me/stats:
+    get:
+      parameters:
+      - description: day (7 days) | week (12) | month (12, default) | year (5)
+        in: query
+        name: range
+        type: string
+      produces:
+      - application/json
+      responses:
+        "200":
+          description: OK
+          schema:
+            allOf:
+            - $ref: '#/definitions/response.Body'
+            - properties:
+                data:
+                  $ref: '#/definitions/wallet.StatsResponse'
+              type: object
+      security:
+      - BearerAuth: []
+      summary: My bookings and earnings per day / week / month / year (dashboard charts)
+        + all-time counts
+      tags:
+      - 22. Guide wallet & payouts
+  /wallet/me/withdrawals:
+    get:
+      parameters:
+      - description: Page
+        in: query
+        name: page
+        type: integer
+      produces:
+      - application/json
+      responses:
+        "200":
+          description: OK
+          schema:
+            allOf:
+            - $ref: '#/definitions/response.Body'
+            - properties:
+                data:
+                  items:
+                    $ref: '#/definitions/wallet.WithdrawalResponse'
+                  type: array
+              type: object
+      security:
+      - BearerAuth: []
+      summary: My withdrawals
+      tags:
+      - 22. Guide wallet & payouts
+    post:
+      consumes:
+      - application/json
+      parameters:
+      - description: Amount + current password
+        in: body
+        name: body
+        required: true
+        schema:
+          $ref: '#/definitions/wallet.WithdrawRequest'
+      produces:
+      - application/json
+      responses:
+        "200":
+          description: OK
+          schema:
+            allOf:
+            - $ref: '#/definitions/response.Body'
+            - properties:
+                data:
+                  $ref: '#/definitions/wallet.WithdrawalResponse'
+              type: object
+      security:
+      - BearerAuth: []
+      summary: Request a withdrawal of my available balance — password required
+      tags:
+      - 22. Guide wallet & payouts
+  /wallet/me/withdrawals/{id}/cancel:
+    post:
+      parameters:
+      - description: Withdrawal ID
+        format: uuid
+        in: path
+        name: id
+        required: true
+        type: string
+      produces:
+      - application/json
+      responses:
+        "200":
+          description: OK
+          schema:
+            allOf:
+            - $ref: '#/definitions/response.Body'
+            - properties:
+                data:
+                  $ref: '#/definitions/wallet.WithdrawalResponse'
+              type: object
+      security:
+      - BearerAuth: []
+      summary: Cancel my unpaid withdrawal (money returns to the wallet)
+      tags:
+      - 22. Guide wallet & payouts
 schemes:
 - http
 - https

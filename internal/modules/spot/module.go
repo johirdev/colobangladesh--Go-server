@@ -57,7 +57,7 @@ func (m *Module) Routes(rg *gin.RouterGroup) {
 	}
 
 	mg := rg.Group("/manage/tourist-spots", middleware.NoStore(), d.Auth(),
-		middleware.RequireRole(shared.RoleAdmin, shared.RoleModerator))
+		middleware.RequireRole(shared.RoleAdmin, shared.RoleModerator), d.AdminPerm(shared.PermContentManage))
 	{
 		mg.GET("", h.ManageList)
 		mg.POST("", h.Create)

@@ -189,3 +189,17 @@ func (r *postgres) UnreadMessages(ctx context.Context, userID uuid.UUID) ([]doma
 		WHERE m.sender_id IS DISTINCT FROM ? AND m.read_at IS NULL GROUP BY m.booking_id`, userID, userID, userID).Scan(&out).Error
 	return out, err
 }
+
+// GetPerson loads a user's public profile (e.g. the admin who posts in a booking chat).
+func (r *postgres) GetPerson(ctx context.Context, userID uuid.UUID) (*domain.PersonRef, error) {
+	var p domain.PersonRef
+	err := r.q(ctx).Where("user_id = ?", userID).Take(&p).Error
+	return &p, web.MapDBErr(err)
+}
+
+// SpotDistrict: the district of a tourist spot (coupons are per district).
+func (r *postgres) SpotDistrict(ctx context.Context, spotID uuid.UUID) (int64, error) {
+	var id int64
+	err := r.q(ctx).Raw("SELECT district_id FROM tourist_spots WHERE id = ?", spotID).Scan(&id).Error
+	return id, err
+}

@@ -69,6 +69,12 @@
                         "in": "query"
                     },
                     {
+                        "type": "string",
+                        "example": "0193a0c4-9f7e-7c2a-a1d3-5f2b9c8e4d10",
+                        "name": "guide_id",
+                        "in": "query"
+                    },
+                    {
                         "enum": [
                             "unpaid",
                             "submitted",
@@ -97,6 +103,13 @@
                         "type": "string",
                         "example": "2026-12-31",
                         "name": "to",
+                        "in": "query"
+                    },
+                    {
+                        "type": "string",
+                        "example": "0193a0c4-9f7e-7c2a-a1d3-5f2b9c8e4d10",
+                        "description": "Admin only (GET /admin/bookings): every booking of one traveller and/or one guide.",
+                        "name": "tourist_id",
                         "in": "query"
                     }
                 ],
@@ -241,6 +254,512 @@
                         "description": "TOUR_NOT_ENDED | BOOKING_NOT_PAID",
                         "schema": {
                             "$ref": "#/definitions/response.ErrorResponse"
+                        }
+                    }
+                }
+            }
+        },
+        "/admin/coupons": {
+            "get": {
+                "security": [
+                    {
+                        "BearerAuth": []
+                    }
+                ],
+                "produces": [
+                    "application/json"
+                ],
+                "tags": [
+                    "20. Coupons"
+                ],
+                "summary": "Discount coupons with usage (coupons.view)",
+                "parameters": [
+                    {
+                        "minimum": 1,
+                        "type": "integer",
+                        "name": "district_id",
+                        "in": "query"
+                    },
+                    {
+                        "maximum": 100,
+                        "minimum": 1,
+                        "type": "integer",
+                        "name": "limit",
+                        "in": "query"
+                    },
+                    {
+                        "minimum": 1,
+                        "type": "integer",
+                        "name": "page",
+                        "in": "query"
+                    },
+                    {
+                        "maxLength": 100,
+                        "type": "string",
+                        "name": "q",
+                        "in": "query"
+                    },
+                    {
+                        "enum": [
+                            "live",
+                            "scheduled",
+                            "expired",
+                            "paused"
+                        ],
+                        "type": "string",
+                        "name": "state",
+                        "in": "query"
+                    }
+                ],
+                "responses": {
+                    "200": {
+                        "description": "OK",
+                        "schema": {
+                            "allOf": [
+                                {
+                                    "$ref": "#/definitions/response.Body"
+                                },
+                                {
+                                    "type": "object",
+                                    "properties": {
+                                        "data": {
+                                            "$ref": "#/definitions/coupon.CouponPage"
+                                        }
+                                    }
+                                }
+                            ]
+                        }
+                    }
+                }
+            },
+            "post": {
+                "security": [
+                    {
+                        "BearerAuth": []
+                    }
+                ],
+                "consumes": [
+                    "application/json"
+                ],
+                "produces": [
+                    "application/json"
+                ],
+                "tags": [
+                    "20. Coupons"
+                ],
+                "summary": "Create a district coupon (coupons.manage) — the plain code is returned ONCE",
+                "parameters": [
+                    {
+                        "description": "Coupon",
+                        "name": "body",
+                        "in": "body",
+                        "required": true,
+                        "schema": {
+                            "$ref": "#/definitions/coupon.CouponRequest"
+                        }
+                    }
+                ],
+                "responses": {
+                    "201": {
+                        "description": "Created",
+                        "schema": {
+                            "allOf": [
+                                {
+                                    "$ref": "#/definitions/response.Body"
+                                },
+                                {
+                                    "type": "object",
+                                    "properties": {
+                                        "data": {
+                                            "$ref": "#/definitions/coupon.CreatedResponse"
+                                        }
+                                    }
+                                }
+                            ]
+                        }
+                    }
+                }
+            }
+        },
+        "/admin/coupons/{id}": {
+            "get": {
+                "security": [
+                    {
+                        "BearerAuth": []
+                    }
+                ],
+                "produces": [
+                    "application/json"
+                ],
+                "tags": [
+                    "20. Coupons"
+                ],
+                "summary": "One coupon (coupons.view)",
+                "parameters": [
+                    {
+                        "type": "string",
+                        "format": "uuid",
+                        "description": "Coupon ID",
+                        "name": "id",
+                        "in": "path",
+                        "required": true
+                    }
+                ],
+                "responses": {
+                    "200": {
+                        "description": "OK",
+                        "schema": {
+                            "allOf": [
+                                {
+                                    "$ref": "#/definitions/response.Body"
+                                },
+                                {
+                                    "type": "object",
+                                    "properties": {
+                                        "data": {
+                                            "$ref": "#/definitions/coupon.CouponResponse"
+                                        }
+                                    }
+                                }
+                            ]
+                        }
+                    }
+                }
+            },
+            "delete": {
+                "security": [
+                    {
+                        "BearerAuth": []
+                    }
+                ],
+                "produces": [
+                    "application/json"
+                ],
+                "tags": [
+                    "20. Coupons"
+                ],
+                "summary": "Delete a coupon (coupons.manage)",
+                "parameters": [
+                    {
+                        "type": "string",
+                        "format": "uuid",
+                        "description": "Coupon ID",
+                        "name": "id",
+                        "in": "path",
+                        "required": true
+                    }
+                ],
+                "responses": {
+                    "200": {
+                        "description": "OK",
+                        "schema": {
+                            "$ref": "#/definitions/response.Body"
+                        }
+                    }
+                }
+            },
+            "patch": {
+                "security": [
+                    {
+                        "BearerAuth": []
+                    }
+                ],
+                "consumes": [
+                    "application/json"
+                ],
+                "produces": [
+                    "application/json"
+                ],
+                "tags": [
+                    "20. Coupons"
+                ],
+                "summary": "Edit / pause / resume a coupon (coupons.manage)",
+                "parameters": [
+                    {
+                        "type": "string",
+                        "format": "uuid",
+                        "description": "Coupon ID",
+                        "name": "id",
+                        "in": "path",
+                        "required": true
+                    },
+                    {
+                        "description": "Changes",
+                        "name": "body",
+                        "in": "body",
+                        "required": true,
+                        "schema": {
+                            "$ref": "#/definitions/coupon.UpdateRequest"
+                        }
+                    }
+                ],
+                "responses": {
+                    "200": {
+                        "description": "OK",
+                        "schema": {
+                            "allOf": [
+                                {
+                                    "$ref": "#/definitions/response.Body"
+                                },
+                                {
+                                    "type": "object",
+                                    "properties": {
+                                        "data": {
+                                            "$ref": "#/definitions/coupon.CouponResponse"
+                                        }
+                                    }
+                                }
+                            ]
+                        }
+                    }
+                }
+            }
+        },
+        "/admin/coupons/{id}/redemptions": {
+            "get": {
+                "security": [
+                    {
+                        "BearerAuth": []
+                    }
+                ],
+                "produces": [
+                    "application/json"
+                ],
+                "tags": [
+                    "20. Coupons"
+                ],
+                "summary": "Bookings that used this coupon (coupons.view)",
+                "parameters": [
+                    {
+                        "type": "string",
+                        "format": "uuid",
+                        "description": "Coupon ID",
+                        "name": "id",
+                        "in": "path",
+                        "required": true
+                    },
+                    {
+                        "type": "integer",
+                        "description": "Page",
+                        "name": "page",
+                        "in": "query"
+                    }
+                ],
+                "responses": {
+                    "200": {
+                        "description": "OK",
+                        "schema": {
+                            "allOf": [
+                                {
+                                    "$ref": "#/definitions/response.Body"
+                                },
+                                {
+                                    "type": "object",
+                                    "properties": {
+                                        "data": {
+                                            "$ref": "#/definitions/coupon.RedemptionPage"
+                                        }
+                                    }
+                                }
+                            ]
+                        }
+                    }
+                }
+            }
+        },
+        "/admin/coupons/{id}/rotate": {
+            "post": {
+                "security": [
+                    {
+                        "BearerAuth": []
+                    }
+                ],
+                "consumes": [
+                    "application/json"
+                ],
+                "produces": [
+                    "application/json"
+                ],
+                "tags": [
+                    "20. Coupons"
+                ],
+                "summary": "Give a coupon a new code (old code stops at once; new code returned ONCE)",
+                "parameters": [
+                    {
+                        "type": "string",
+                        "format": "uuid",
+                        "description": "Coupon ID",
+                        "name": "id",
+                        "in": "path",
+                        "required": true
+                    },
+                    {
+                        "description": "{\\",
+                        "name": "body",
+                        "in": "body",
+                        "schema": {
+                            "type": "object",
+                            "additionalProperties": {
+                                "type": "string"
+                            }
+                        }
+                    }
+                ],
+                "responses": {
+                    "200": {
+                        "description": "OK",
+                        "schema": {
+                            "allOf": [
+                                {
+                                    "$ref": "#/definitions/response.Body"
+                                },
+                                {
+                                    "type": "object",
+                                    "properties": {
+                                        "data": {
+                                            "$ref": "#/definitions/coupon.CreatedResponse"
+                                        }
+                                    }
+                                }
+                            ]
+                        }
+                    }
+                }
+            }
+        },
+        "/admin/finance/commission": {
+            "get": {
+                "security": [
+                    {
+                        "BearerAuth": []
+                    }
+                ],
+                "produces": [
+                    "application/json"
+                ],
+                "tags": [
+                    "21. Finance"
+                ],
+                "summary": "Platform commission: current rates (guide / hotel) and their signed history",
+                "responses": {
+                    "200": {
+                        "description": "OK",
+                        "schema": {
+                            "allOf": [
+                                {
+                                    "$ref": "#/definitions/response.Body"
+                                },
+                                {
+                                    "type": "object",
+                                    "properties": {
+                                        "data": {
+                                            "$ref": "#/definitions/finance.RatesResponse"
+                                        }
+                                    }
+                                }
+                            ]
+                        }
+                    }
+                }
+            }
+        },
+        "/admin/finance/commission/{kind}": {
+            "put": {
+                "security": [
+                    {
+                        "BearerAuth": []
+                    }
+                ],
+                "description": "Appends a new signed rate. Guide bookings use it from their next confirmed payment; for hotels it\nalso moves every hotel without its own negotiated rate (their next booking requests).",
+                "consumes": [
+                    "application/json"
+                ],
+                "produces": [
+                    "application/json"
+                ],
+                "tags": [
+                    "21. Finance"
+                ],
+                "summary": "Change the platform commission (finance.commission — CEO by default)",
+                "parameters": [
+                    {
+                        "type": "string",
+                        "description": "guide | hotel",
+                        "name": "kind",
+                        "in": "path",
+                        "required": true
+                    },
+                    {
+                        "description": "New percent + reason",
+                        "name": "body",
+                        "in": "body",
+                        "required": true,
+                        "schema": {
+                            "$ref": "#/definitions/finance.SetRateRequest"
+                        }
+                    }
+                ],
+                "responses": {
+                    "200": {
+                        "description": "OK",
+                        "schema": {
+                            "allOf": [
+                                {
+                                    "$ref": "#/definitions/response.Body"
+                                },
+                                {
+                                    "type": "object",
+                                    "properties": {
+                                        "data": {
+                                            "$ref": "#/definitions/finance.RatesResponse"
+                                        }
+                                    }
+                                }
+                            ]
+                        }
+                    }
+                }
+            }
+        },
+        "/admin/finance/revenue": {
+            "get": {
+                "security": [
+                    {
+                        "BearerAuth": []
+                    }
+                ],
+                "produces": [
+                    "application/json"
+                ],
+                "tags": [
+                    "21. Finance"
+                ],
+                "summary": "Platform revenue from commission (month + all time)",
+                "parameters": [
+                    {
+                        "type": "string",
+                        "description": "YYYY-MM (default: this month)",
+                        "name": "month",
+                        "in": "query"
+                    }
+                ],
+                "responses": {
+                    "200": {
+                        "description": "OK",
+                        "schema": {
+                            "allOf": [
+                                {
+                                    "$ref": "#/definitions/response.Body"
+                                },
+                                {
+                                    "type": "object",
+                                    "properties": {
+                                        "data": {
+                                            "$ref": "#/definitions/finance.RevenueResponse"
+                                        }
+                                    }
+                                }
+                            ]
                         }
                     }
                 }
@@ -687,6 +1206,188 @@
                 }
             }
         },
+        "/admin/ops/actions": {
+            "get": {
+                "security": [
+                    {
+                        "BearerAuth": []
+                    }
+                ],
+                "produces": [
+                    "application/json"
+                ],
+                "tags": [
+                    "18. Admin · Marketplace"
+                ],
+                "summary": "Staff activity log (who completed / cancelled / confirmed what)",
+                "parameters": [
+                    {
+                        "maxLength": 40,
+                        "type": "string",
+                        "description": "tour.completed | tour.cancelled | hotel.confirmed | hotel.issue | hotel.cancelled | chat.message",
+                        "name": "action",
+                        "in": "query"
+                    },
+                    {
+                        "type": "string",
+                        "name": "admin_id",
+                        "in": "query"
+                    },
+                    {
+                        "maximum": 100,
+                        "minimum": 1,
+                        "type": "integer",
+                        "name": "limit",
+                        "in": "query"
+                    },
+                    {
+                        "type": "string",
+                        "example": "2026-12",
+                        "name": "month",
+                        "in": "query"
+                    },
+                    {
+                        "minimum": 1,
+                        "type": "integer",
+                        "name": "page",
+                        "in": "query"
+                    },
+                    {
+                        "maxItems": 50,
+                        "type": "array",
+                        "items": {
+                            "type": "string"
+                        },
+                        "collectionFormat": "csv",
+                        "description": "One or more booking / hotel-booking ids (repeat or comma-separate). Also matches actions linked to them.",
+                        "name": "target_id",
+                        "in": "query"
+                    }
+                ],
+                "responses": {
+                    "200": {
+                        "description": "OK",
+                        "schema": {
+                            "allOf": [
+                                {
+                                    "$ref": "#/definitions/response.Body"
+                                },
+                                {
+                                    "type": "object",
+                                    "properties": {
+                                        "data": {
+                                            "$ref": "#/definitions/ops.ActionPage"
+                                        }
+                                    }
+                                }
+                            ]
+                        }
+                    }
+                }
+            }
+        },
+        "/admin/ops/team": {
+            "get": {
+                "security": [
+                    {
+                        "BearerAuth": []
+                    }
+                ],
+                "produces": [
+                    "application/json"
+                ],
+                "tags": [
+                    "18. Admin · Marketplace"
+                ],
+                "summary": "Admin team: this month's work per admin vs. their targets",
+                "parameters": [
+                    {
+                        "type": "string",
+                        "description": "YYYY-MM (default: this month, Dhaka time)",
+                        "name": "month",
+                        "in": "query"
+                    }
+                ],
+                "responses": {
+                    "200": {
+                        "description": "OK",
+                        "schema": {
+                            "allOf": [
+                                {
+                                    "$ref": "#/definitions/response.Body"
+                                },
+                                {
+                                    "type": "object",
+                                    "properties": {
+                                        "data": {
+                                            "$ref": "#/definitions/ops.TeamResponse"
+                                        }
+                                    }
+                                }
+                            ]
+                        }
+                    }
+                }
+            }
+        },
+        "/admin/ops/team/{id}/target": {
+            "put": {
+                "security": [
+                    {
+                        "BearerAuth": []
+                    }
+                ],
+                "consumes": [
+                    "application/json"
+                ],
+                "produces": [
+                    "application/json"
+                ],
+                "tags": [
+                    "18. Admin · Marketplace"
+                ],
+                "summary": "Set an admin's monthly targets",
+                "parameters": [
+                    {
+                        "type": "string",
+                        "format": "uuid",
+                        "description": "Admin user ID",
+                        "name": "id",
+                        "in": "path",
+                        "required": true
+                    },
+                    {
+                        "description": "Targets",
+                        "name": "body",
+                        "in": "body",
+                        "required": true,
+                        "schema": {
+                            "$ref": "#/definitions/ops.TargetRequest"
+                        }
+                    }
+                ],
+                "responses": {
+                    "200": {
+                        "description": "OK",
+                        "schema": {
+                            "allOf": [
+                                {
+                                    "$ref": "#/definitions/response.Body"
+                                },
+                                {
+                                    "type": "object",
+                                    "properties": {
+                                        "data": {
+                                            "$ref": "#/definitions/ops.Target"
+                                        }
+                                    }
+                                }
+                            ]
+                        }
+                    }
+                }
+            }
+        },
         "/admin/payment-methods": {
             "get": {
                 "security": [
@@ -1052,6 +1753,525 @@
                 }
             }
         },
+        "/admin/payouts/earnings": {
+            "get": {
+                "security": [
+                    {
+                        "BearerAuth": []
+                    }
+                ],
+                "produces": [
+                    "application/json"
+                ],
+                "tags": [
+                    "22. Guide wallet \u0026 payouts"
+                ],
+                "summary": "Guide earnings (state: ready | in_escrow | released | reversed)",
+                "parameters": [
+                    {
+                        "type": "string",
+                        "description": "Filter",
+                        "name": "state",
+                        "in": "query"
+                    },
+                    {
+                        "type": "string",
+                        "description": "One guide",
+                        "name": "guide_id",
+                        "in": "query"
+                    },
+                    {
+                        "type": "integer",
+                        "description": "Page",
+                        "name": "page",
+                        "in": "query"
+                    }
+                ],
+                "responses": {
+                    "200": {
+                        "description": "OK",
+                        "schema": {
+                            "allOf": [
+                                {
+                                    "$ref": "#/definitions/response.Body"
+                                },
+                                {
+                                    "type": "object",
+                                    "properties": {
+                                        "data": {
+                                            "$ref": "#/definitions/wallet.EarningPage"
+                                        }
+                                    }
+                                }
+                            ]
+                        }
+                    }
+                }
+            }
+        },
+        "/admin/payouts/earnings/{id}/release": {
+            "post": {
+                "security": [
+                    {
+                        "BearerAuth": []
+                    }
+                ],
+                "consumes": [
+                    "application/json"
+                ],
+                "produces": [
+                    "application/json"
+                ],
+                "tags": [
+                    "22. Guide wallet \u0026 payouts"
+                ],
+                "summary": "Release a finished tour's earning into the guide's wallet (payouts.review)",
+                "parameters": [
+                    {
+                        "type": "string",
+                        "format": "uuid",
+                        "description": "Earning ID",
+                        "name": "id",
+                        "in": "path",
+                        "required": true
+                    },
+                    {
+                        "description": "What was checked",
+                        "name": "body",
+                        "in": "body",
+                        "required": true,
+                        "schema": {
+                            "$ref": "#/definitions/wallet.DecisionRequest"
+                        }
+                    }
+                ],
+                "responses": {
+                    "200": {
+                        "description": "OK",
+                        "schema": {
+                            "allOf": [
+                                {
+                                    "$ref": "#/definitions/response.Body"
+                                },
+                                {
+                                    "type": "object",
+                                    "properties": {
+                                        "data": {
+                                            "$ref": "#/definitions/wallet.EarningResponse"
+                                        }
+                                    }
+                                }
+                            ]
+                        }
+                    }
+                }
+            }
+        },
+        "/admin/payouts/earnings/{id}/reverse": {
+            "post": {
+                "security": [
+                    {
+                        "BearerAuth": []
+                    }
+                ],
+                "consumes": [
+                    "application/json"
+                ],
+                "produces": [
+                    "application/json"
+                ],
+                "tags": [
+                    "22. Guide wallet \u0026 payouts"
+                ],
+                "summary": "Reverse an earning in escrow (refund / dispute) (payouts.review)",
+                "parameters": [
+                    {
+                        "type": "string",
+                        "format": "uuid",
+                        "description": "Earning ID",
+                        "name": "id",
+                        "in": "path",
+                        "required": true
+                    },
+                    {
+                        "description": "Reason",
+                        "name": "body",
+                        "in": "body",
+                        "required": true,
+                        "schema": {
+                            "$ref": "#/definitions/wallet.DecisionRequest"
+                        }
+                    }
+                ],
+                "responses": {
+                    "200": {
+                        "description": "OK",
+                        "schema": {
+                            "allOf": [
+                                {
+                                    "$ref": "#/definitions/response.Body"
+                                },
+                                {
+                                    "type": "object",
+                                    "properties": {
+                                        "data": {
+                                            "$ref": "#/definitions/wallet.EarningResponse"
+                                        }
+                                    }
+                                }
+                            ]
+                        }
+                    }
+                }
+            }
+        },
+        "/admin/payouts/summary": {
+            "get": {
+                "security": [
+                    {
+                        "BearerAuth": []
+                    }
+                ],
+                "produces": [
+                    "application/json"
+                ],
+                "tags": [
+                    "22. Guide wallet \u0026 payouts"
+                ],
+                "summary": "Payout work queues: earnings ready to release, withdrawals to pay",
+                "responses": {
+                    "200": {
+                        "description": "OK",
+                        "schema": {
+                            "allOf": [
+                                {
+                                    "$ref": "#/definitions/response.Body"
+                                },
+                                {
+                                    "type": "object",
+                                    "properties": {
+                                        "data": {
+                                            "$ref": "#/definitions/wallet.SummaryResponse"
+                                        }
+                                    }
+                                }
+                            ]
+                        }
+                    }
+                }
+            }
+        },
+        "/admin/payouts/wallets": {
+            "get": {
+                "security": [
+                    {
+                        "BearerAuth": []
+                    }
+                ],
+                "produces": [
+                    "application/json"
+                ],
+                "tags": [
+                    "22. Guide wallet \u0026 payouts"
+                ],
+                "summary": "All guide wallets",
+                "parameters": [
+                    {
+                        "type": "string",
+                        "description": "Name or email",
+                        "name": "q",
+                        "in": "query"
+                    },
+                    {
+                        "type": "integer",
+                        "description": "Page",
+                        "name": "page",
+                        "in": "query"
+                    }
+                ],
+                "responses": {
+                    "200": {
+                        "description": "OK",
+                        "schema": {
+                            "allOf": [
+                                {
+                                    "$ref": "#/definitions/response.Body"
+                                },
+                                {
+                                    "type": "object",
+                                    "properties": {
+                                        "data": {
+                                            "$ref": "#/definitions/wallet.WalletPage"
+                                        }
+                                    }
+                                }
+                            ]
+                        }
+                    }
+                }
+            }
+        },
+        "/admin/payouts/wallets/{id}": {
+            "get": {
+                "security": [
+                    {
+                        "BearerAuth": []
+                    }
+                ],
+                "produces": [
+                    "application/json"
+                ],
+                "tags": [
+                    "22. Guide wallet \u0026 payouts"
+                ],
+                "summary": "One guide's wallet: balances, payout account, ledger with chain check, earnings, withdrawals",
+                "parameters": [
+                    {
+                        "type": "string",
+                        "format": "uuid",
+                        "description": "Guide user ID",
+                        "name": "id",
+                        "in": "path",
+                        "required": true
+                    }
+                ],
+                "responses": {
+                    "200": {
+                        "description": "OK",
+                        "schema": {
+                            "allOf": [
+                                {
+                                    "$ref": "#/definitions/response.Body"
+                                },
+                                {
+                                    "type": "object",
+                                    "properties": {
+                                        "data": {
+                                            "$ref": "#/definitions/wallet.WalletDetail"
+                                        }
+                                    }
+                                }
+                            ]
+                        }
+                    }
+                }
+            }
+        },
+        "/admin/payouts/withdrawals": {
+            "get": {
+                "security": [
+                    {
+                        "BearerAuth": []
+                    }
+                ],
+                "produces": [
+                    "application/json"
+                ],
+                "tags": [
+                    "22. Guide wallet \u0026 payouts"
+                ],
+                "summary": "Guide withdrawals (status: requested | paid | rejected | cancelled)",
+                "parameters": [
+                    {
+                        "type": "string",
+                        "description": "Filter",
+                        "name": "status",
+                        "in": "query"
+                    },
+                    {
+                        "type": "integer",
+                        "description": "Page",
+                        "name": "page",
+                        "in": "query"
+                    }
+                ],
+                "responses": {
+                    "200": {
+                        "description": "OK",
+                        "schema": {
+                            "allOf": [
+                                {
+                                    "$ref": "#/definitions/response.Body"
+                                },
+                                {
+                                    "type": "object",
+                                    "properties": {
+                                        "data": {
+                                            "$ref": "#/definitions/wallet.WithdrawalPage"
+                                        }
+                                    }
+                                }
+                            ]
+                        }
+                    }
+                }
+            }
+        },
+        "/admin/payouts/withdrawals/{id}/account": {
+            "get": {
+                "security": [
+                    {
+                        "BearerAuth": []
+                    }
+                ],
+                "produces": [
+                    "application/json"
+                ],
+                "tags": [
+                    "22. Guide wallet \u0026 payouts"
+                ],
+                "summary": "Show the full payout account number of a withdrawal (payouts.pay, audited)",
+                "parameters": [
+                    {
+                        "type": "string",
+                        "format": "uuid",
+                        "description": "Withdrawal ID",
+                        "name": "id",
+                        "in": "path",
+                        "required": true
+                    }
+                ],
+                "responses": {
+                    "200": {
+                        "description": "OK",
+                        "schema": {
+                            "allOf": [
+                                {
+                                    "$ref": "#/definitions/response.Body"
+                                },
+                                {
+                                    "type": "object",
+                                    "properties": {
+                                        "data": {
+                                            "type": "object",
+                                            "additionalProperties": {
+                                                "type": "string"
+                                            }
+                                        }
+                                    }
+                                }
+                            ]
+                        }
+                    }
+                }
+            }
+        },
+        "/admin/payouts/withdrawals/{id}/paid": {
+            "post": {
+                "security": [
+                    {
+                        "BearerAuth": []
+                    }
+                ],
+                "consumes": [
+                    "application/json"
+                ],
+                "produces": [
+                    "application/json"
+                ],
+                "tags": [
+                    "22. Guide wallet \u0026 payouts"
+                ],
+                "summary": "Mark a withdrawal paid with the bKash / bank transaction id (payouts.pay)",
+                "parameters": [
+                    {
+                        "type": "string",
+                        "format": "uuid",
+                        "description": "Withdrawal ID",
+                        "name": "id",
+                        "in": "path",
+                        "required": true
+                    },
+                    {
+                        "description": "Transaction id",
+                        "name": "body",
+                        "in": "body",
+                        "required": true,
+                        "schema": {
+                            "$ref": "#/definitions/wallet.PaidRequest"
+                        }
+                    }
+                ],
+                "responses": {
+                    "200": {
+                        "description": "OK",
+                        "schema": {
+                            "allOf": [
+                                {
+                                    "$ref": "#/definitions/response.Body"
+                                },
+                                {
+                                    "type": "object",
+                                    "properties": {
+                                        "data": {
+                                            "$ref": "#/definitions/wallet.WithdrawalResponse"
+                                        }
+                                    }
+                                }
+                            ]
+                        }
+                    }
+                }
+            }
+        },
+        "/admin/payouts/withdrawals/{id}/reject": {
+            "post": {
+                "security": [
+                    {
+                        "BearerAuth": []
+                    }
+                ],
+                "consumes": [
+                    "application/json"
+                ],
+                "produces": [
+                    "application/json"
+                ],
+                "tags": [
+                    "22. Guide wallet \u0026 payouts"
+                ],
+                "summary": "Reject a withdrawal — the money returns to the guide's wallet (payouts.pay)",
+                "parameters": [
+                    {
+                        "type": "string",
+                        "format": "uuid",
+                        "description": "Withdrawal ID",
+                        "name": "id",
+                        "in": "path",
+                        "required": true
+                    },
+                    {
+                        "description": "Reason",
+                        "name": "body",
+                        "in": "body",
+                        "required": true,
+                        "schema": {
+                            "$ref": "#/definitions/wallet.RejectRequest"
+                        }
+                    }
+                ],
+                "responses": {
+                    "200": {
+                        "description": "OK",
+                        "schema": {
+                            "allOf": [
+                                {
+                                    "$ref": "#/definitions/response.Body"
+                                },
+                                {
+                                    "type": "object",
+                                    "properties": {
+                                        "data": {
+                                            "$ref": "#/definitions/wallet.WithdrawalResponse"
+                                        }
+                                    }
+                                }
+                            ]
+                        }
+                    }
+                }
+            }
+        },
         "/admin/reviews": {
             "get": {
                 "security": [
@@ -1171,6 +2391,610 @@
                                     "properties": {
                                         "data": {
                                             "$ref": "#/definitions/dto.ReviewResponse"
+                                        }
+                                    }
+                                }
+                            ]
+                        }
+                    }
+                }
+            }
+        },
+        "/admin/staff": {
+            "get": {
+                "security": [
+                    {
+                        "BearerAuth": []
+                    }
+                ],
+                "produces": [
+                    "application/json"
+                ],
+                "tags": [
+                    "19. Admin · Staff \u0026 roles"
+                ],
+                "summary": "Staff members (scoped: master admins see their team)",
+                "parameters": [
+                    {
+                        "maximum": 100,
+                        "minimum": 1,
+                        "type": "integer",
+                        "name": "limit",
+                        "in": "query"
+                    },
+                    {
+                        "minimum": 1,
+                        "type": "integer",
+                        "name": "page",
+                        "in": "query"
+                    },
+                    {
+                        "maxLength": 100,
+                        "type": "string",
+                        "name": "q",
+                        "in": "query"
+                    },
+                    {
+                        "type": "string",
+                        "name": "reports_to",
+                        "in": "query"
+                    },
+                    {
+                        "enum": [
+                            "ceo",
+                            "master_admin",
+                            "super_admin"
+                        ],
+                        "type": "string",
+                        "name": "role",
+                        "in": "query"
+                    },
+                    {
+                        "enum": [
+                            "active",
+                            "suspended"
+                        ],
+                        "type": "string",
+                        "name": "status",
+                        "in": "query"
+                    }
+                ],
+                "responses": {
+                    "200": {
+                        "description": "OK",
+                        "schema": {
+                            "allOf": [
+                                {
+                                    "$ref": "#/definitions/response.Body"
+                                },
+                                {
+                                    "type": "object",
+                                    "properties": {
+                                        "data": {
+                                            "$ref": "#/definitions/staff.MemberPage"
+                                        }
+                                    }
+                                }
+                            ]
+                        }
+                    }
+                }
+            },
+            "post": {
+                "security": [
+                    {
+                        "BearerAuth": []
+                    }
+                ],
+                "consumes": [
+                    "application/json"
+                ],
+                "produces": [
+                    "application/json"
+                ],
+                "tags": [
+                    "19. Admin · Staff \u0026 roles"
+                ],
+                "summary": "Create a staff member (CEO: any role; master admin: super admins in their team)",
+                "parameters": [
+                    {
+                        "description": "New staff member",
+                        "name": "body",
+                        "in": "body",
+                        "required": true,
+                        "schema": {
+                            "$ref": "#/definitions/staff.CreateRequest"
+                        }
+                    }
+                ],
+                "responses": {
+                    "201": {
+                        "description": "Created",
+                        "schema": {
+                            "allOf": [
+                                {
+                                    "$ref": "#/definitions/response.Body"
+                                },
+                                {
+                                    "type": "object",
+                                    "properties": {
+                                        "data": {
+                                            "$ref": "#/definitions/staff.MemberResponse"
+                                        }
+                                    }
+                                }
+                            ]
+                        }
+                    }
+                }
+            }
+        },
+        "/admin/staff/audit": {
+            "get": {
+                "security": [
+                    {
+                        "BearerAuth": []
+                    }
+                ],
+                "produces": [
+                    "application/json"
+                ],
+                "tags": [
+                    "19. Admin · Staff \u0026 roles"
+                ],
+                "summary": "Staff audit log (who created / changed / banned / deleted whom)",
+                "parameters": [
+                    {
+                        "maximum": 100,
+                        "minimum": 1,
+                        "type": "integer",
+                        "name": "limit",
+                        "in": "query"
+                    },
+                    {
+                        "minimum": 1,
+                        "type": "integer",
+                        "name": "page",
+                        "in": "query"
+                    },
+                    {
+                        "type": "string",
+                        "name": "target_id",
+                        "in": "query"
+                    }
+                ],
+                "responses": {
+                    "200": {
+                        "description": "OK",
+                        "schema": {
+                            "allOf": [
+                                {
+                                    "$ref": "#/definitions/response.Body"
+                                },
+                                {
+                                    "type": "object",
+                                    "properties": {
+                                        "data": {
+                                            "$ref": "#/definitions/staff.AuditPage"
+                                        }
+                                    }
+                                }
+                            ]
+                        }
+                    }
+                }
+            }
+        },
+        "/admin/staff/me": {
+            "get": {
+                "security": [
+                    {
+                        "BearerAuth": []
+                    }
+                ],
+                "produces": [
+                    "application/json"
+                ],
+                "tags": [
+                    "19. Admin · Staff \u0026 roles"
+                ],
+                "summary": "My staff role, permissions and manager (drives the admin console menu)",
+                "responses": {
+                    "200": {
+                        "description": "OK",
+                        "schema": {
+                            "allOf": [
+                                {
+                                    "$ref": "#/definitions/response.Body"
+                                },
+                                {
+                                    "type": "object",
+                                    "properties": {
+                                        "data": {
+                                            "$ref": "#/definitions/staff.MeResponse"
+                                        }
+                                    }
+                                }
+                            ]
+                        }
+                    }
+                }
+            }
+        },
+        "/admin/staff/org": {
+            "get": {
+                "security": [
+                    {
+                        "BearerAuth": []
+                    }
+                ],
+                "produces": [
+                    "application/json"
+                ],
+                "tags": [
+                    "19. Admin · Staff \u0026 roles"
+                ],
+                "summary": "Org chart: CEO → master admins → super admins",
+                "responses": {
+                    "200": {
+                        "description": "OK",
+                        "schema": {
+                            "allOf": [
+                                {
+                                    "$ref": "#/definitions/response.Body"
+                                },
+                                {
+                                    "type": "object",
+                                    "properties": {
+                                        "data": {
+                                            "$ref": "#/definitions/staff.OrgResponse"
+                                        }
+                                    }
+                                }
+                            ]
+                        }
+                    }
+                }
+            }
+        },
+        "/admin/staff/roles": {
+            "get": {
+                "security": [
+                    {
+                        "BearerAuth": []
+                    }
+                ],
+                "produces": [
+                    "application/json"
+                ],
+                "tags": [
+                    "19. Admin · Staff \u0026 roles"
+                ],
+                "summary": "Roles and their permissions (+ the permission catalog by module)",
+                "responses": {
+                    "200": {
+                        "description": "OK",
+                        "schema": {
+                            "allOf": [
+                                {
+                                    "$ref": "#/definitions/response.Body"
+                                },
+                                {
+                                    "type": "object",
+                                    "properties": {
+                                        "data": {
+                                            "$ref": "#/definitions/staff.RolesResponse"
+                                        }
+                                    }
+                                }
+                            ]
+                        }
+                    }
+                }
+            }
+        },
+        "/admin/staff/roles/{role}": {
+            "put": {
+                "security": [
+                    {
+                        "BearerAuth": []
+                    }
+                ],
+                "consumes": [
+                    "application/json"
+                ],
+                "produces": [
+                    "application/json"
+                ],
+                "tags": [
+                    "19. Admin · Staff \u0026 roles"
+                ],
+                "summary": "Replace a role's permissions (CEO only; master_admin / super_admin)",
+                "parameters": [
+                    {
+                        "type": "string",
+                        "description": "master_admin | super_admin",
+                        "name": "role",
+                        "in": "path",
+                        "required": true
+                    },
+                    {
+                        "description": "Permission keys",
+                        "name": "body",
+                        "in": "body",
+                        "required": true,
+                        "schema": {
+                            "$ref": "#/definitions/staff.RolePermissionsRequest"
+                        }
+                    }
+                ],
+                "responses": {
+                    "200": {
+                        "description": "OK",
+                        "schema": {
+                            "allOf": [
+                                {
+                                    "$ref": "#/definitions/response.Body"
+                                },
+                                {
+                                    "type": "object",
+                                    "properties": {
+                                        "data": {
+                                            "$ref": "#/definitions/staff.RolesResponse"
+                                        }
+                                    }
+                                }
+                            ]
+                        }
+                    }
+                }
+            }
+        },
+        "/admin/staff/{id}": {
+            "get": {
+                "security": [
+                    {
+                        "BearerAuth": []
+                    }
+                ],
+                "produces": [
+                    "application/json"
+                ],
+                "tags": [
+                    "19. Admin · Staff \u0026 roles"
+                ],
+                "summary": "One staff member",
+                "parameters": [
+                    {
+                        "type": "string",
+                        "format": "uuid",
+                        "description": "Staff user ID",
+                        "name": "id",
+                        "in": "path",
+                        "required": true
+                    }
+                ],
+                "responses": {
+                    "200": {
+                        "description": "OK",
+                        "schema": {
+                            "allOf": [
+                                {
+                                    "$ref": "#/definitions/response.Body"
+                                },
+                                {
+                                    "type": "object",
+                                    "properties": {
+                                        "data": {
+                                            "$ref": "#/definitions/staff.MemberResponse"
+                                        }
+                                    }
+                                }
+                            ]
+                        }
+                    }
+                }
+            },
+            "delete": {
+                "security": [
+                    {
+                        "BearerAuth": []
+                    }
+                ],
+                "produces": [
+                    "application/json"
+                ],
+                "tags": [
+                    "19. Admin · Staff \u0026 roles"
+                ],
+                "summary": "Delete a staff member (account is soft-deleted and signed out; history is kept)",
+                "parameters": [
+                    {
+                        "type": "string",
+                        "format": "uuid",
+                        "description": "Staff user ID",
+                        "name": "id",
+                        "in": "path",
+                        "required": true
+                    }
+                ],
+                "responses": {
+                    "200": {
+                        "description": "OK",
+                        "schema": {
+                            "$ref": "#/definitions/response.Body"
+                        }
+                    }
+                }
+            },
+            "patch": {
+                "security": [
+                    {
+                        "BearerAuth": []
+                    }
+                ],
+                "consumes": [
+                    "application/json"
+                ],
+                "produces": [
+                    "application/json"
+                ],
+                "tags": [
+                    "19. Admin · Staff \u0026 roles"
+                ],
+                "summary": "Edit a staff member (name, title, role, manager)",
+                "parameters": [
+                    {
+                        "type": "string",
+                        "format": "uuid",
+                        "description": "Staff user ID",
+                        "name": "id",
+                        "in": "path",
+                        "required": true
+                    },
+                    {
+                        "description": "Changes",
+                        "name": "body",
+                        "in": "body",
+                        "required": true,
+                        "schema": {
+                            "$ref": "#/definitions/staff.UpdateRequest"
+                        }
+                    }
+                ],
+                "responses": {
+                    "200": {
+                        "description": "OK",
+                        "schema": {
+                            "allOf": [
+                                {
+                                    "$ref": "#/definitions/response.Body"
+                                },
+                                {
+                                    "type": "object",
+                                    "properties": {
+                                        "data": {
+                                            "$ref": "#/definitions/staff.MemberResponse"
+                                        }
+                                    }
+                                }
+                            ]
+                        }
+                    }
+                }
+            }
+        },
+        "/admin/staff/{id}/move-team": {
+            "post": {
+                "security": [
+                    {
+                        "BearerAuth": []
+                    }
+                ],
+                "consumes": [
+                    "application/json"
+                ],
+                "produces": [
+                    "application/json"
+                ],
+                "tags": [
+                    "19. Admin · Staff \u0026 roles"
+                ],
+                "summary": "Move all super admins of a master admin to another master admin (CEO)",
+                "parameters": [
+                    {
+                        "type": "string",
+                        "format": "uuid",
+                        "description": "Current master admin ID",
+                        "name": "id",
+                        "in": "path",
+                        "required": true
+                    },
+                    {
+                        "description": "New master admin",
+                        "name": "body",
+                        "in": "body",
+                        "required": true,
+                        "schema": {
+                            "$ref": "#/definitions/staff.MoveTeamRequest"
+                        }
+                    }
+                ],
+                "responses": {
+                    "200": {
+                        "description": "OK",
+                        "schema": {
+                            "allOf": [
+                                {
+                                    "$ref": "#/definitions/response.Body"
+                                },
+                                {
+                                    "type": "object",
+                                    "properties": {
+                                        "data": {
+                                            "type": "object",
+                                            "additionalProperties": {
+                                                "type": "integer",
+                                                "format": "int64"
+                                            }
+                                        }
+                                    }
+                                }
+                            ]
+                        }
+                    }
+                }
+            }
+        },
+        "/admin/staff/{id}/status": {
+            "patch": {
+                "security": [
+                    {
+                        "BearerAuth": []
+                    }
+                ],
+                "consumes": [
+                    "application/json"
+                ],
+                "produces": [
+                    "application/json"
+                ],
+                "tags": [
+                    "19. Admin · Staff \u0026 roles"
+                ],
+                "summary": "Ban (suspend + sign out everywhere) or re-activate a staff member",
+                "parameters": [
+                    {
+                        "type": "string",
+                        "format": "uuid",
+                        "description": "Staff user ID",
+                        "name": "id",
+                        "in": "path",
+                        "required": true
+                    },
+                    {
+                        "description": "Active + reason",
+                        "name": "body",
+                        "in": "body",
+                        "required": true,
+                        "schema": {
+                            "$ref": "#/definitions/staff.StatusRequest"
+                        }
+                    }
+                ],
+                "responses": {
+                    "200": {
+                        "description": "OK",
+                        "schema": {
+                            "allOf": [
+                                {
+                                    "$ref": "#/definitions/response.Body"
+                                },
+                                {
+                                    "type": "object",
+                                    "properties": {
+                                        "data": {
+                                            "$ref": "#/definitions/staff.MemberResponse"
                                         }
                                     }
                                 }
@@ -2818,6 +4642,12 @@
                         "in": "query"
                     },
                     {
+                        "type": "string",
+                        "example": "0193a0c4-9f7e-7c2a-a1d3-5f2b9c8e4d10",
+                        "name": "guide_id",
+                        "in": "query"
+                    },
+                    {
                         "enum": [
                             "unpaid",
                             "submitted",
@@ -2846,6 +4676,13 @@
                         "type": "string",
                         "example": "2026-12-31",
                         "name": "to",
+                        "in": "query"
+                    },
+                    {
+                        "type": "string",
+                        "example": "0193a0c4-9f7e-7c2a-a1d3-5f2b9c8e4d10",
+                        "description": "Admin only (GET /admin/bookings): every booking of one traveller and/or one guide.",
+                        "name": "tourist_id",
                         "in": "query"
                     }
                 ],
@@ -2894,6 +4731,12 @@
                         "in": "query"
                     },
                     {
+                        "type": "string",
+                        "example": "0193a0c4-9f7e-7c2a-a1d3-5f2b9c8e4d10",
+                        "name": "guide_id",
+                        "in": "query"
+                    },
+                    {
                         "enum": [
                             "unpaid",
                             "submitted",
@@ -2922,6 +4765,13 @@
                         "type": "string",
                         "example": "2026-12-31",
                         "name": "to",
+                        "in": "query"
+                    },
+                    {
+                        "type": "string",
+                        "example": "0193a0c4-9f7e-7c2a-a1d3-5f2b9c8e4d10",
+                        "description": "Admin only (GET /admin/bookings): every booking of one traveller and/or one guide.",
+                        "name": "tourist_id",
                         "in": "query"
                     }
                 ],
@@ -4772,6 +6622,95 @@
                         "description": "NOT_BLOCKER",
                         "schema": {
                             "$ref": "#/definitions/response.ErrorResponse"
+                        }
+                    }
+                }
+            }
+        },
+        "/coupons/apply": {
+            "post": {
+                "security": [
+                    {
+                        "BearerAuth": []
+                    }
+                ],
+                "description": "The server checks the code, the district, the time window and the limits, then writes the\ndiscount onto the booking. It is checked again right before payment.",
+                "consumes": [
+                    "application/json"
+                ],
+                "produces": [
+                    "application/json"
+                ],
+                "tags": [
+                    "20. Coupons"
+                ],
+                "summary": "Apply a district discount coupon to my unpaid booking",
+                "parameters": [
+                    {
+                        "description": "Code + booking",
+                        "name": "body",
+                        "in": "body",
+                        "required": true,
+                        "schema": {
+                            "$ref": "#/definitions/coupon.ApplyRequest"
+                        }
+                    }
+                ],
+                "responses": {
+                    "200": {
+                        "description": "OK",
+                        "schema": {
+                            "allOf": [
+                                {
+                                    "$ref": "#/definitions/response.Body"
+                                },
+                                {
+                                    "type": "object",
+                                    "properties": {
+                                        "data": {
+                                            "$ref": "#/definitions/coupon.Quote"
+                                        }
+                                    }
+                                }
+                            ]
+                        }
+                    }
+                }
+            }
+        },
+        "/coupons/remove": {
+            "post": {
+                "security": [
+                    {
+                        "BearerAuth": []
+                    }
+                ],
+                "consumes": [
+                    "application/json"
+                ],
+                "produces": [
+                    "application/json"
+                ],
+                "tags": [
+                    "20. Coupons"
+                ],
+                "summary": "Remove the coupon from my unpaid booking (price is restored)",
+                "parameters": [
+                    {
+                        "description": "Booking",
+                        "name": "body",
+                        "in": "body",
+                        "required": true,
+                        "schema": {
+                            "$ref": "#/definitions/coupon.RemoveRequest"
+                        }
+                    }
+                ],
+                "responses": {
+                    "200": {
+                        "description": "OK",
+                        "schema": {
+                            "$ref": "#/definitions/response.Body"
                         }
                     }
                 }
@@ -7564,6 +9503,42 @@
                 }
             }
         },
+        "/me/overview": {
+            "get": {
+                "security": [
+                    {
+                        "BearerAuth": []
+                    }
+                ],
+                "produces": [
+                    "application/json"
+                ],
+                "tags": [
+                    "05. Account"
+                ],
+                "summary": "Traveller dashboard: tours \u0026 stays by state, next trip, upcoming, spend, places, reviews to write, my reviews",
+                "responses": {
+                    "200": {
+                        "description": "OK",
+                        "schema": {
+                            "allOf": [
+                                {
+                                    "$ref": "#/definitions/response.Body"
+                                },
+                                {
+                                    "type": "object",
+                                    "properties": {
+                                        "data": {
+                                            "$ref": "#/definitions/traveller.Overview"
+                                        }
+                                    }
+                                }
+                            ]
+                        }
+                    }
+                }
+            }
+        },
         "/messages/unread": {
             "get": {
                 "security": [
@@ -9043,9 +11018,729 @@
                     }
                 }
             }
+        },
+        "/wallet/me": {
+            "get": {
+                "security": [
+                    {
+                        "BearerAuth": []
+                    }
+                ],
+                "produces": [
+                    "application/json"
+                ],
+                "tags": [
+                    "22. Guide wallet \u0026 payouts"
+                ],
+                "summary": "My wallet: available / escrow / awaiting review / in withdrawal, this month, payout account, history",
+                "responses": {
+                    "200": {
+                        "description": "OK",
+                        "schema": {
+                            "allOf": [
+                                {
+                                    "$ref": "#/definitions/response.Body"
+                                },
+                                {
+                                    "type": "object",
+                                    "properties": {
+                                        "data": {
+                                            "$ref": "#/definitions/wallet.DashboardResponse"
+                                        }
+                                    }
+                                }
+                            ]
+                        }
+                    }
+                }
+            }
+        },
+        "/wallet/me/earnings": {
+            "get": {
+                "security": [
+                    {
+                        "BearerAuth": []
+                    }
+                ],
+                "produces": [
+                    "application/json"
+                ],
+                "tags": [
+                    "22. Guide wallet \u0026 payouts"
+                ],
+                "summary": "My earnings (state: in_escrow | ready | released | reversed)",
+                "parameters": [
+                    {
+                        "type": "string",
+                        "description": "Filter",
+                        "name": "state",
+                        "in": "query"
+                    },
+                    {
+                        "type": "integer",
+                        "description": "Page",
+                        "name": "page",
+                        "in": "query"
+                    }
+                ],
+                "responses": {
+                    "200": {
+                        "description": "OK",
+                        "schema": {
+                            "allOf": [
+                                {
+                                    "$ref": "#/definitions/response.Body"
+                                },
+                                {
+                                    "type": "object",
+                                    "properties": {
+                                        "data": {
+                                            "type": "array",
+                                            "items": {
+                                                "$ref": "#/definitions/wallet.EarningResponse"
+                                            }
+                                        }
+                                    }
+                                }
+                            ]
+                        }
+                    }
+                }
+            }
+        },
+        "/wallet/me/payout-account": {
+            "put": {
+                "security": [
+                    {
+                        "BearerAuth": []
+                    }
+                ],
+                "description": "The number is stored encrypted. Changing it pauses withdrawals for 24 hours and notifies you.",
+                "consumes": [
+                    "application/json"
+                ],
+                "produces": [
+                    "application/json"
+                ],
+                "tags": [
+                    "22. Guide wallet \u0026 payouts"
+                ],
+                "summary": "Save my payout account (bKash / Nagad / Rocket / Upay / bank) — password required",
+                "parameters": [
+                    {
+                        "description": "Account + current password",
+                        "name": "body",
+                        "in": "body",
+                        "required": true,
+                        "schema": {
+                            "$ref": "#/definitions/wallet.PayoutAccountRequest"
+                        }
+                    }
+                ],
+                "responses": {
+                    "200": {
+                        "description": "OK",
+                        "schema": {
+                            "allOf": [
+                                {
+                                    "$ref": "#/definitions/response.Body"
+                                },
+                                {
+                                    "type": "object",
+                                    "properties": {
+                                        "data": {
+                                            "$ref": "#/definitions/wallet.PayoutAccountResponse"
+                                        }
+                                    }
+                                }
+                            ]
+                        }
+                    }
+                }
+            }
+        },
+        "/wallet/me/stats": {
+            "get": {
+                "security": [
+                    {
+                        "BearerAuth": []
+                    }
+                ],
+                "produces": [
+                    "application/json"
+                ],
+                "tags": [
+                    "22. Guide wallet \u0026 payouts"
+                ],
+                "summary": "My bookings and earnings per day / week / month / year (dashboard charts) + all-time counts",
+                "parameters": [
+                    {
+                        "type": "string",
+                        "description": "day (7 days) | week (12) | month (12, default) | year (5)",
+                        "name": "range",
+                        "in": "query"
+                    }
+                ],
+                "responses": {
+                    "200": {
+                        "description": "OK",
+                        "schema": {
+                            "allOf": [
+                                {
+                                    "$ref": "#/definitions/response.Body"
+                                },
+                                {
+                                    "type": "object",
+                                    "properties": {
+                                        "data": {
+                                            "$ref": "#/definitions/wallet.StatsResponse"
+                                        }
+                                    }
+                                }
+                            ]
+                        }
+                    }
+                }
+            }
+        },
+        "/wallet/me/withdrawals": {
+            "get": {
+                "security": [
+                    {
+                        "BearerAuth": []
+                    }
+                ],
+                "produces": [
+                    "application/json"
+                ],
+                "tags": [
+                    "22. Guide wallet \u0026 payouts"
+                ],
+                "summary": "My withdrawals",
+                "parameters": [
+                    {
+                        "type": "integer",
+                        "description": "Page",
+                        "name": "page",
+                        "in": "query"
+                    }
+                ],
+                "responses": {
+                    "200": {
+                        "description": "OK",
+                        "schema": {
+                            "allOf": [
+                                {
+                                    "$ref": "#/definitions/response.Body"
+                                },
+                                {
+                                    "type": "object",
+                                    "properties": {
+                                        "data": {
+                                            "type": "array",
+                                            "items": {
+                                                "$ref": "#/definitions/wallet.WithdrawalResponse"
+                                            }
+                                        }
+                                    }
+                                }
+                            ]
+                        }
+                    }
+                }
+            },
+            "post": {
+                "security": [
+                    {
+                        "BearerAuth": []
+                    }
+                ],
+                "consumes": [
+                    "application/json"
+                ],
+                "produces": [
+                    "application/json"
+                ],
+                "tags": [
+                    "22. Guide wallet \u0026 payouts"
+                ],
+                "summary": "Request a withdrawal of my available balance — password required",
+                "parameters": [
+                    {
+                        "description": "Amount + current password",
+                        "name": "body",
+                        "in": "body",
+                        "required": true,
+                        "schema": {
+                            "$ref": "#/definitions/wallet.WithdrawRequest"
+                        }
+                    }
+                ],
+                "responses": {
+                    "200": {
+                        "description": "OK",
+                        "schema": {
+                            "allOf": [
+                                {
+                                    "$ref": "#/definitions/response.Body"
+                                },
+                                {
+                                    "type": "object",
+                                    "properties": {
+                                        "data": {
+                                            "$ref": "#/definitions/wallet.WithdrawalResponse"
+                                        }
+                                    }
+                                }
+                            ]
+                        }
+                    }
+                }
+            }
+        },
+        "/wallet/me/withdrawals/{id}/cancel": {
+            "post": {
+                "security": [
+                    {
+                        "BearerAuth": []
+                    }
+                ],
+                "produces": [
+                    "application/json"
+                ],
+                "tags": [
+                    "22. Guide wallet \u0026 payouts"
+                ],
+                "summary": "Cancel my unpaid withdrawal (money returns to the wallet)",
+                "parameters": [
+                    {
+                        "type": "string",
+                        "format": "uuid",
+                        "description": "Withdrawal ID",
+                        "name": "id",
+                        "in": "path",
+                        "required": true
+                    }
+                ],
+                "responses": {
+                    "200": {
+                        "description": "OK",
+                        "schema": {
+                            "allOf": [
+                                {
+                                    "$ref": "#/definitions/response.Body"
+                                },
+                                {
+                                    "type": "object",
+                                    "properties": {
+                                        "data": {
+                                            "$ref": "#/definitions/wallet.WithdrawalResponse"
+                                        }
+                                    }
+                                }
+                            ]
+                        }
+                    }
+                }
+            }
         }
     },
     "definitions": {
+        "coupon.ApplyRequest": {
+            "type": "object",
+            "required": [
+                "booking_id",
+                "code",
+                "kind"
+            ],
+            "properties": {
+                "booking_id": {
+                    "type": "string"
+                },
+                "code": {
+                    "type": "string",
+                    "maxLength": 32,
+                    "minLength": 4,
+                    "example": "COXSUMMER25"
+                },
+                "kind": {
+                    "type": "string",
+                    "enum": [
+                        "guide",
+                        "hotel"
+                    ],
+                    "example": "guide"
+                }
+            }
+        },
+        "coupon.CouponPage": {
+            "type": "object",
+            "properties": {
+                "items": {
+                    "type": "array",
+                    "items": {
+                        "$ref": "#/definitions/coupon.CouponResponse"
+                    }
+                },
+                "meta": {
+                    "$ref": "#/definitions/response.PageMeta"
+                }
+            }
+        },
+        "coupon.CouponRequest": {
+            "type": "object",
+            "required": [
+                "applies_to",
+                "discount_type",
+                "discount_value",
+                "district_id",
+                "ends_at",
+                "starts_at",
+                "title"
+            ],
+            "properties": {
+                "applies_to": {
+                    "type": "string",
+                    "enum": [
+                        "guide",
+                        "hotel",
+                        "both"
+                    ],
+                    "example": "both"
+                },
+                "code": {
+                    "description": "Optional: leave empty to generate a strong random code. Letters, digits and dashes.",
+                    "type": "string",
+                    "maxLength": 32,
+                    "minLength": 4,
+                    "example": "COXSUMMER25"
+                },
+                "description": {
+                    "type": "string",
+                    "maxLength": 500
+                },
+                "discount_type": {
+                    "type": "string",
+                    "enum": [
+                        "percent",
+                        "fixed"
+                    ],
+                    "example": "percent"
+                },
+                "discount_value": {
+                    "type": "integer",
+                    "maximum": 1000000,
+                    "minimum": 1,
+                    "example": 10
+                },
+                "district_id": {
+                    "type": "integer",
+                    "minimum": 1,
+                    "example": 9
+                },
+                "ends_at": {
+                    "type": "string"
+                },
+                "max_discount": {
+                    "type": "integer",
+                    "maximum": 1000000,
+                    "minimum": 1,
+                    "example": 1500
+                },
+                "min_amount": {
+                    "type": "integer",
+                    "maximum": 10000000,
+                    "minimum": 0,
+                    "example": 2000
+                },
+                "per_user_limit": {
+                    "type": "integer",
+                    "maximum": 100,
+                    "minimum": 1,
+                    "example": 1
+                },
+                "starts_at": {
+                    "type": "string"
+                },
+                "title": {
+                    "type": "string",
+                    "maxLength": 120,
+                    "minLength": 3,
+                    "example": "Cox's Bazar winter offer"
+                },
+                "usage_limit": {
+                    "type": "integer",
+                    "maximum": 1000000,
+                    "minimum": 1,
+                    "example": 200
+                }
+            }
+        },
+        "coupon.CouponResponse": {
+            "type": "object",
+            "properties": {
+                "applies_to": {
+                    "type": "string"
+                },
+                "created_at": {
+                    "type": "string"
+                },
+                "created_by": {
+                    "type": "string"
+                },
+                "description": {
+                    "type": "string"
+                },
+                "discount_given": {
+                    "description": "৳ on paid bookings",
+                    "type": "integer"
+                },
+                "discount_type": {
+                    "type": "string"
+                },
+                "discount_value": {
+                    "type": "integer"
+                },
+                "district_id": {
+                    "type": "integer"
+                },
+                "district_name": {
+                    "type": "string"
+                },
+                "ends_at": {
+                    "type": "string"
+                },
+                "hint": {
+                    "type": "string",
+                    "example": "COX•••25"
+                },
+                "id": {
+                    "type": "string"
+                },
+                "max_discount": {
+                    "type": "integer"
+                },
+                "min_amount": {
+                    "type": "integer"
+                },
+                "pending": {
+                    "description": "applied, not paid yet",
+                    "type": "integer"
+                },
+                "per_user_limit": {
+                    "type": "integer"
+                },
+                "starts_at": {
+                    "type": "string"
+                },
+                "state": {
+                    "description": "live | scheduled | expired | paused",
+                    "type": "string"
+                },
+                "status": {
+                    "description": "active | paused",
+                    "type": "string"
+                },
+                "title": {
+                    "type": "string"
+                },
+                "updated_at": {
+                    "type": "string"
+                },
+                "usage_limit": {
+                    "type": "integer"
+                },
+                "used": {
+                    "description": "paid bookings",
+                    "type": "integer"
+                }
+            }
+        },
+        "coupon.CreatedResponse": {
+            "type": "object",
+            "properties": {
+                "code": {
+                    "type": "string",
+                    "example": "COX-7K2M9Q"
+                },
+                "coupon": {
+                    "$ref": "#/definitions/coupon.CouponResponse"
+                }
+            }
+        },
+        "coupon.Quote": {
+            "type": "object",
+            "properties": {
+                "base_amount": {
+                    "type": "integer",
+                    "example": 6000
+                },
+                "discount": {
+                    "type": "integer",
+                    "example": 600
+                },
+                "district_name": {
+                    "type": "string",
+                    "example": "Cox's Bazar"
+                },
+                "ends_at": {
+                    "type": "string"
+                },
+                "hint": {
+                    "type": "string",
+                    "example": "COX•••25"
+                },
+                "title": {
+                    "type": "string",
+                    "example": "Cox's Bazar winter offer"
+                },
+                "total_amount": {
+                    "type": "integer",
+                    "example": 5400
+                }
+            }
+        },
+        "coupon.RedemptionPage": {
+            "type": "object",
+            "properties": {
+                "items": {
+                    "type": "array",
+                    "items": {
+                        "$ref": "#/definitions/coupon.RedemptionResponse"
+                    }
+                },
+                "meta": {
+                    "$ref": "#/definitions/response.PageMeta"
+                }
+            }
+        },
+        "coupon.RedemptionResponse": {
+            "type": "object",
+            "properties": {
+                "base_amount": {
+                    "type": "integer"
+                },
+                "booking_code": {
+                    "type": "string"
+                },
+                "booking_id": {
+                    "type": "string"
+                },
+                "booking_status": {
+                    "type": "string"
+                },
+                "created_at": {
+                    "type": "string"
+                },
+                "discount": {
+                    "type": "integer"
+                },
+                "id": {
+                    "type": "string"
+                },
+                "kind": {
+                    "description": "guide | hotel",
+                    "type": "string"
+                },
+                "payment_status": {
+                    "description": "the booking's payment status",
+                    "type": "string"
+                },
+                "removed_reason": {
+                    "type": "string"
+                },
+                "status": {
+                    "description": "applied | removed",
+                    "type": "string"
+                },
+                "user_id": {
+                    "type": "string"
+                },
+                "user_name": {
+                    "type": "string"
+                }
+            }
+        },
+        "coupon.RemoveRequest": {
+            "type": "object",
+            "required": [
+                "booking_id",
+                "kind"
+            ],
+            "properties": {
+                "booking_id": {
+                    "type": "string"
+                },
+                "kind": {
+                    "type": "string",
+                    "enum": [
+                        "guide",
+                        "hotel"
+                    ]
+                }
+            }
+        },
+        "coupon.UpdateRequest": {
+            "type": "object",
+            "properties": {
+                "description": {
+                    "type": "string",
+                    "maxLength": 500
+                },
+                "discount_type": {
+                    "type": "string",
+                    "enum": [
+                        "percent",
+                        "fixed"
+                    ]
+                },
+                "discount_value": {
+                    "type": "integer",
+                    "maximum": 1000000,
+                    "minimum": 1
+                },
+                "ends_at": {
+                    "type": "string"
+                },
+                "max_discount": {
+                    "description": "0 = no cap",
+                    "type": "integer",
+                    "maximum": 1000000,
+                    "minimum": 0
+                },
+                "min_amount": {
+                    "type": "integer",
+                    "maximum": 10000000,
+                    "minimum": 0
+                },
+                "per_user_limit": {
+                    "type": "integer",
+                    "maximum": 100,
+                    "minimum": 1
+                },
+                "starts_at": {
+                    "type": "string"
+                },
+                "status": {
+                    "type": "string",
+                    "enum": [
+                        "active",
+                        "paused"
+                    ]
+                },
+                "title": {
+                    "type": "string",
+                    "maxLength": 120,
+                    "minLength": 3
+                },
+                "usage_limit": {
+                    "description": "0 = unlimited",
+                    "type": "integer",
+                    "maximum": 1000000,
+                    "minimum": 0
+                }
+            }
+        },
         "dto.AdminCancelRequest": {
             "type": "object",
             "required": [
@@ -9530,6 +12225,10 @@
                 "completion_note": {
                     "type": "string"
                 },
+                "coupon_hint": {
+                    "type": "string",
+                    "example": "COX•••25"
+                },
                 "created_at": {
                     "type": "string"
                 },
@@ -9540,6 +12239,18 @@
                 "days": {
                     "type": "integer",
                     "example": 3
+                },
+                "discount_amount": {
+                    "type": "integer",
+                    "example": 500
+                },
+                "earnings": {
+                    "description": "Earnings: guide + admin only. Before payment it is an estimate at the current platform rate.",
+                    "allOf": [
+                        {
+                            "$ref": "#/definitions/dto.Earnings"
+                        }
+                    ]
                 },
                 "end_date": {
                     "type": "string",
@@ -9577,6 +12288,11 @@
                 },
                 "note": {
                     "type": "string"
+                },
+                "original_amount": {
+                    "description": "Coupon: total_amount is already discounted; original_amount is the price before it.",
+                    "type": "integer",
+                    "example": 6500
                 },
                 "paid_at": {
                     "type": "string"
@@ -10723,6 +13439,35 @@
                 "slug": {
                     "type": "string",
                     "example": "chattogram"
+                }
+            }
+        },
+        "dto.Earnings": {
+            "type": "object",
+            "properties": {
+                "guide_amount": {
+                    "type": "integer",
+                    "example": 4800
+                },
+                "integrity_ok": {
+                    "description": "admin only: the signed split is untouched",
+                    "type": "boolean"
+                },
+                "percent": {
+                    "description": "platform commission %",
+                    "type": "number",
+                    "example": 20
+                },
+                "platform_fee": {
+                    "type": "integer",
+                    "example": 1200
+                },
+                "settled": {
+                    "description": "true once the payment is confirmed (frozen)",
+                    "type": "boolean"
+                },
+                "settled_at": {
+                    "type": "string"
                 }
             }
         },
@@ -14275,6 +17020,136 @@
                 }
             }
         },
+        "finance.CurrentRate": {
+            "type": "object",
+            "properties": {
+                "hotels_custom": {
+                    "type": "integer"
+                },
+                "hotels_on_default": {
+                    "type": "integer"
+                },
+                "kind": {
+                    "type": "string"
+                },
+                "percent": {
+                    "type": "number"
+                },
+                "rate_id": {
+                    "type": "string"
+                }
+            }
+        },
+        "finance.RateResponse": {
+            "type": "object",
+            "properties": {
+                "by_email": {
+                    "type": "string"
+                },
+                "by_name": {
+                    "type": "string"
+                },
+                "created_at": {
+                    "type": "string"
+                },
+                "id": {
+                    "type": "string"
+                },
+                "kind": {
+                    "type": "string"
+                },
+                "percent": {
+                    "type": "number"
+                },
+                "reason": {
+                    "type": "string"
+                },
+                "signature_ok": {
+                    "type": "boolean"
+                }
+            }
+        },
+        "finance.RatesResponse": {
+            "type": "object",
+            "properties": {
+                "current": {
+                    "type": "array",
+                    "items": {
+                        "$ref": "#/definitions/finance.CurrentRate"
+                    }
+                },
+                "history": {
+                    "type": "array",
+                    "items": {
+                        "$ref": "#/definitions/finance.RateResponse"
+                    }
+                }
+            }
+        },
+        "finance.RevenueLine": {
+            "type": "object",
+            "properties": {
+                "bookings": {
+                    "type": "integer"
+                },
+                "commission": {
+                    "description": "platform revenue (after platform-funded coupons)",
+                    "type": "integer"
+                },
+                "discounts": {
+                    "description": "coupons funded by the platform",
+                    "type": "integer"
+                },
+                "gross": {
+                    "description": "what travellers paid",
+                    "type": "integer"
+                },
+                "provider_share": {
+                    "description": "guides' / hotels' share",
+                    "type": "integer"
+                }
+            }
+        },
+        "finance.RevenueResponse": {
+            "type": "object",
+            "properties": {
+                "guide_month": {
+                    "$ref": "#/definitions/finance.RevenueLine"
+                },
+                "guide_total": {
+                    "$ref": "#/definitions/finance.RevenueLine"
+                },
+                "hotel_month": {
+                    "$ref": "#/definitions/finance.RevenueLine"
+                },
+                "hotel_total": {
+                    "$ref": "#/definitions/finance.RevenueLine"
+                },
+                "month": {
+                    "type": "string"
+                }
+            }
+        },
+        "finance.SetRateRequest": {
+            "type": "object",
+            "required": [
+                "reason"
+            ],
+            "properties": {
+                "percent": {
+                    "type": "number",
+                    "maximum": 50,
+                    "minimum": 0,
+                    "example": 20
+                },
+                "reason": {
+                    "type": "string",
+                    "maxLength": 300,
+                    "minLength": 5,
+                    "example": "Winter campaign: lower guide fee"
+                }
+            }
+        },
         "http.APIVersion": {
             "type": "object",
             "properties": {
@@ -14442,6 +17317,177 @@
                 }
             }
         },
+        "ops.ActionPage": {
+            "type": "object",
+            "properties": {
+                "items": {
+                    "type": "array",
+                    "items": {
+                        "$ref": "#/definitions/ops.ActionResponse"
+                    }
+                },
+                "meta": {
+                    "$ref": "#/definitions/response.PageMeta"
+                }
+            }
+        },
+        "ops.ActionResponse": {
+            "type": "object",
+            "properties": {
+                "action": {
+                    "type": "string",
+                    "example": "hotel.confirmed"
+                },
+                "admin": {
+                    "$ref": "#/definitions/ops.StaffRef"
+                },
+                "created_at": {
+                    "type": "string"
+                },
+                "id": {
+                    "type": "string"
+                },
+                "meta": {
+                    "type": "object",
+                    "additionalProperties": {}
+                },
+                "note": {
+                    "type": "string"
+                },
+                "related_id": {
+                    "description": "e.g. the guide booking a hotel was confirmed for",
+                    "type": "string"
+                },
+                "target_code": {
+                    "type": "string"
+                },
+                "target_id": {
+                    "type": "string"
+                },
+                "target_type": {
+                    "type": "string",
+                    "example": "hotel_booking"
+                }
+            }
+        },
+        "ops.StaffRef": {
+            "type": "object",
+            "properties": {
+                "avatar_url": {
+                    "type": "string"
+                },
+                "email": {
+                    "type": "string"
+                },
+                "full_name": {
+                    "type": "string"
+                },
+                "id": {
+                    "type": "string"
+                }
+            }
+        },
+        "ops.Target": {
+            "type": "object",
+            "properties": {
+                "monthly_hotel_checks": {
+                    "type": "integer",
+                    "example": 30
+                },
+                "monthly_tours": {
+                    "type": "integer",
+                    "example": 20
+                }
+            }
+        },
+        "ops.TargetRequest": {
+            "type": "object",
+            "properties": {
+                "monthly_hotel_checks": {
+                    "type": "integer",
+                    "maximum": 10000,
+                    "minimum": 0,
+                    "example": 30
+                },
+                "monthly_tours": {
+                    "type": "integer",
+                    "maximum": 10000,
+                    "minimum": 0,
+                    "example": 20
+                }
+            }
+        },
+        "ops.TeamMember": {
+            "type": "object",
+            "properties": {
+                "admin": {
+                    "$ref": "#/definitions/ops.StaffRef"
+                },
+                "counts": {
+                    "description": "action → count this month",
+                    "type": "object",
+                    "additionalProperties": {
+                        "type": "integer",
+                        "format": "int64"
+                    }
+                },
+                "hotel_checks_done": {
+                    "type": "integer"
+                },
+                "last_login_at": {
+                    "type": "string"
+                },
+                "reports_to": {
+                    "type": "string"
+                },
+                "staff_role": {
+                    "type": "string"
+                },
+                "status": {
+                    "type": "string"
+                },
+                "target": {
+                    "$ref": "#/definitions/ops.Target"
+                },
+                "total": {
+                    "type": "integer"
+                },
+                "tours_done": {
+                    "description": "ToursDone = tour.completed; HotelChecksDone = hotel.confirmed + hotel.issue (calls made)",
+                    "type": "integer"
+                }
+            }
+        },
+        "ops.TeamResponse": {
+            "type": "object",
+            "properties": {
+                "from": {
+                    "type": "string",
+                    "example": "2026-12-01"
+                },
+                "members": {
+                    "type": "array",
+                    "items": {
+                        "$ref": "#/definitions/ops.TeamMember"
+                    }
+                },
+                "month": {
+                    "type": "string",
+                    "example": "2026-12"
+                },
+                "to": {
+                    "type": "string",
+                    "example": "2026-12-31"
+                },
+                "totals": {
+                    "type": "object",
+                    "additionalProperties": {
+                        "type": "integer",
+                        "format": "int64"
+                    }
+                }
+            }
+        },
         "response.Body": {
             "type": "object",
             "properties": {
@@ -14528,6 +17574,1238 @@
                 "total_pages": {
                     "type": "integer",
                     "example": 3
+                }
+            }
+        },
+        "shared.PermissionDef": {
+            "type": "object",
+            "properties": {
+                "key": {
+                    "type": "string"
+                },
+                "label": {
+                    "type": "string"
+                },
+                "sensitive": {
+                    "description": "Sensitive permissions move money or personal documents — shown with a warning in the matrix.",
+                    "type": "boolean"
+                }
+            }
+        },
+        "shared.PermissionModule": {
+            "type": "object",
+            "properties": {
+                "description": {
+                    "type": "string"
+                },
+                "key": {
+                    "type": "string"
+                },
+                "label": {
+                    "type": "string"
+                },
+                "permissions": {
+                    "type": "array",
+                    "items": {
+                        "$ref": "#/definitions/shared.PermissionDef"
+                    }
+                }
+            }
+        },
+        "staff.AuditPage": {
+            "type": "object",
+            "properties": {
+                "items": {
+                    "type": "array",
+                    "items": {
+                        "$ref": "#/definitions/staff.AuditResponse"
+                    }
+                },
+                "meta": {
+                    "$ref": "#/definitions/response.PageMeta"
+                }
+            }
+        },
+        "staff.AuditResponse": {
+            "type": "object",
+            "properties": {
+                "actor": {
+                    "$ref": "#/definitions/staff.PersonRef"
+                },
+                "after": {
+                    "type": "object",
+                    "additionalProperties": {}
+                },
+                "before": {
+                    "type": "object",
+                    "additionalProperties": {}
+                },
+                "created_at": {
+                    "type": "string"
+                },
+                "event": {
+                    "type": "string"
+                },
+                "id": {
+                    "type": "string"
+                },
+                "ip_address": {
+                    "type": "string"
+                },
+                "target": {
+                    "$ref": "#/definitions/staff.PersonRef"
+                }
+            }
+        },
+        "staff.CreateRequest": {
+            "type": "object",
+            "required": [
+                "email",
+                "full_name",
+                "password",
+                "staff_role"
+            ],
+            "properties": {
+                "email": {
+                    "type": "string",
+                    "maxLength": 254,
+                    "example": "admin1@cholobangladesh.com"
+                },
+                "full_name": {
+                    "type": "string",
+                    "maxLength": 100,
+                    "minLength": 2,
+                    "example": "Nusrat Jahan"
+                },
+                "password": {
+                    "type": "string",
+                    "example": "Secret123"
+                },
+                "phone": {
+                    "type": "string",
+                    "maxLength": 20,
+                    "example": "01712345678"
+                },
+                "reports_to": {
+                    "description": "master admin of a super admin",
+                    "type": "string"
+                },
+                "staff_role": {
+                    "type": "string",
+                    "enum": [
+                        "ceo",
+                        "master_admin",
+                        "super_admin"
+                    ],
+                    "example": "super_admin"
+                },
+                "title": {
+                    "type": "string",
+                    "maxLength": 80,
+                    "example": "Support — Cox's Bazar"
+                }
+            }
+        },
+        "staff.MeResponse": {
+            "type": "object",
+            "properties": {
+                "id": {
+                    "type": "string"
+                },
+                "permissions": {
+                    "type": "array",
+                    "items": {
+                        "type": "string"
+                    }
+                },
+                "reports_to": {
+                    "$ref": "#/definitions/staff.PersonRef"
+                },
+                "role_label": {
+                    "type": "string"
+                },
+                "staff_role": {
+                    "type": "string"
+                },
+                "team_size": {
+                    "type": "integer"
+                },
+                "title": {
+                    "type": "string"
+                }
+            }
+        },
+        "staff.MemberPage": {
+            "type": "object",
+            "properties": {
+                "items": {
+                    "type": "array",
+                    "items": {
+                        "$ref": "#/definitions/staff.MemberResponse"
+                    }
+                },
+                "meta": {
+                    "$ref": "#/definitions/response.PageMeta"
+                }
+            }
+        },
+        "staff.MemberResponse": {
+            "type": "object",
+            "properties": {
+                "avatar_url": {
+                    "type": "string"
+                },
+                "can_ban": {
+                    "type": "boolean"
+                },
+                "can_delete": {
+                    "type": "boolean"
+                },
+                "can_edit": {
+                    "description": "What the CALLER may do with this member (drives the buttons in the console).",
+                    "type": "boolean"
+                },
+                "created_at": {
+                    "type": "string"
+                },
+                "created_by": {
+                    "$ref": "#/definitions/staff.PersonRef"
+                },
+                "email": {
+                    "type": "string"
+                },
+                "full_name": {
+                    "type": "string"
+                },
+                "id": {
+                    "type": "string"
+                },
+                "last_login_at": {
+                    "type": "string"
+                },
+                "phone": {
+                    "type": "string"
+                },
+                "reports_to": {
+                    "$ref": "#/definitions/staff.PersonRef"
+                },
+                "staff_role": {
+                    "type": "string"
+                },
+                "status": {
+                    "type": "string"
+                },
+                "team_size": {
+                    "type": "integer"
+                },
+                "title": {
+                    "type": "string"
+                },
+                "username": {
+                    "type": "string"
+                }
+            }
+        },
+        "staff.MoveTeamRequest": {
+            "type": "object",
+            "required": [
+                "to"
+            ],
+            "properties": {
+                "to": {
+                    "description": "the master admin who takes over the team",
+                    "type": "string"
+                }
+            }
+        },
+        "staff.OrgMaster": {
+            "type": "object",
+            "properties": {
+                "member": {
+                    "$ref": "#/definitions/staff.MemberResponse"
+                },
+                "team": {
+                    "type": "array",
+                    "items": {
+                        "$ref": "#/definitions/staff.MemberResponse"
+                    }
+                }
+            }
+        },
+        "staff.OrgResponse": {
+            "type": "object",
+            "properties": {
+                "ceos": {
+                    "type": "array",
+                    "items": {
+                        "$ref": "#/definitions/staff.MemberResponse"
+                    }
+                },
+                "masters": {
+                    "type": "array",
+                    "items": {
+                        "$ref": "#/definitions/staff.OrgMaster"
+                    }
+                },
+                "unassigned": {
+                    "description": "super admins whose master is gone (should be empty)",
+                    "type": "array",
+                    "items": {
+                        "$ref": "#/definitions/staff.MemberResponse"
+                    }
+                }
+            }
+        },
+        "staff.PersonRef": {
+            "type": "object",
+            "properties": {
+                "avatar_url": {
+                    "type": "string"
+                },
+                "email": {
+                    "type": "string"
+                },
+                "full_name": {
+                    "type": "string"
+                },
+                "id": {
+                    "type": "string"
+                },
+                "staff_role": {
+                    "type": "string"
+                }
+            }
+        },
+        "staff.RolePermissionsRequest": {
+            "type": "object",
+            "properties": {
+                "permissions": {
+                    "type": "array",
+                    "maxItems": 100,
+                    "items": {
+                        "type": "string"
+                    }
+                }
+            }
+        },
+        "staff.RoleResponse": {
+            "type": "object",
+            "properties": {
+                "description": {
+                    "type": "string"
+                },
+                "editable": {
+                    "description": "false for the CEO (always everything)",
+                    "type": "boolean"
+                },
+                "label": {
+                    "type": "string"
+                },
+                "members": {
+                    "type": "integer"
+                },
+                "permissions": {
+                    "type": "array",
+                    "items": {
+                        "type": "string"
+                    }
+                },
+                "rank": {
+                    "type": "integer"
+                },
+                "role": {
+                    "type": "string"
+                }
+            }
+        },
+        "staff.RolesResponse": {
+            "type": "object",
+            "properties": {
+                "modules": {
+                    "type": "array",
+                    "items": {
+                        "$ref": "#/definitions/shared.PermissionModule"
+                    }
+                },
+                "roles": {
+                    "type": "array",
+                    "items": {
+                        "$ref": "#/definitions/staff.RoleResponse"
+                    }
+                }
+            }
+        },
+        "staff.StatusRequest": {
+            "type": "object",
+            "required": [
+                "reason"
+            ],
+            "properties": {
+                "active": {
+                    "type": "boolean"
+                },
+                "reason": {
+                    "type": "string",
+                    "maxLength": 300,
+                    "minLength": 3,
+                    "example": "Left the company"
+                }
+            }
+        },
+        "staff.UpdateRequest": {
+            "type": "object",
+            "properties": {
+                "full_name": {
+                    "type": "string",
+                    "maxLength": 100,
+                    "minLength": 2
+                },
+                "reports_to": {
+                    "type": "string"
+                },
+                "staff_role": {
+                    "type": "string",
+                    "enum": [
+                        "ceo",
+                        "master_admin",
+                        "super_admin"
+                    ]
+                },
+                "title": {
+                    "type": "string",
+                    "maxLength": 80
+                }
+            }
+        },
+        "traveller.MonthSpend": {
+            "type": "object",
+            "properties": {
+                "hotels": {
+                    "type": "integer"
+                },
+                "label": {
+                    "type": "string",
+                    "example": "Dec"
+                },
+                "month": {
+                    "type": "string",
+                    "example": "2026-12"
+                },
+                "tours": {
+                    "type": "integer"
+                }
+            }
+        },
+        "traveller.Overview": {
+            "type": "object",
+            "properties": {
+                "next": {
+                    "$ref": "#/definitions/traveller.Trip"
+                },
+                "places_visited": {
+                    "type": "integer"
+                },
+                "reviews": {
+                    "type": "array",
+                    "items": {
+                        "$ref": "#/definitions/traveller.Review"
+                    }
+                },
+                "reviews_written": {
+                    "type": "integer"
+                },
+                "saved": {
+                    "description": "coupon discounts on paid bookings",
+                    "type": "integer"
+                },
+                "spending": {
+                    "description": "last 6 months",
+                    "type": "array",
+                    "items": {
+                        "$ref": "#/definitions/traveller.MonthSpend"
+                    }
+                },
+                "spent": {
+                    "description": "paid tours + paid stays (৳)",
+                    "type": "integer"
+                },
+                "stays": {
+                    "$ref": "#/definitions/traveller.StayCounts"
+                },
+                "to_review": {
+                    "type": "array",
+                    "items": {
+                        "$ref": "#/definitions/traveller.Trip"
+                    }
+                },
+                "tours": {
+                    "$ref": "#/definitions/traveller.TourCounts"
+                },
+                "upcoming": {
+                    "type": "array",
+                    "items": {
+                        "$ref": "#/definitions/traveller.Trip"
+                    }
+                }
+            }
+        },
+        "traveller.Review": {
+            "type": "object",
+            "properties": {
+                "booking_id": {
+                    "type": "string"
+                },
+                "comment": {
+                    "type": "string"
+                },
+                "created_at": {
+                    "type": "string"
+                },
+                "id": {
+                    "type": "string"
+                },
+                "image": {
+                    "type": "string"
+                },
+                "kind": {
+                    "description": "tour | stay",
+                    "type": "string"
+                },
+                "place": {
+                    "type": "string"
+                },
+                "rating": {
+                    "description": "hotel reviews can be half stars (3.5)",
+                    "type": "number"
+                },
+                "reply": {
+                    "type": "string"
+                },
+                "target": {
+                    "description": "guide / hotel name",
+                    "type": "string"
+                },
+                "title": {
+                    "type": "string"
+                }
+            }
+        },
+        "traveller.StayCounts": {
+            "type": "object",
+            "properties": {
+                "cancelled": {
+                    "description": "cancelled / declined / expired / no-show",
+                    "type": "integer"
+                },
+                "completed": {
+                    "description": "stayed",
+                    "type": "integer"
+                },
+                "total": {
+                    "type": "integer"
+                },
+                "upcoming": {
+                    "description": "confirmed / checked in",
+                    "type": "integer"
+                },
+                "waiting": {
+                    "description": "requested / waiting for payment",
+                    "type": "integer"
+                }
+            }
+        },
+        "traveller.TourCounts": {
+            "type": "object",
+            "properties": {
+                "cancelled": {
+                    "description": "cancelled / declined",
+                    "type": "integer"
+                },
+                "completed": {
+                    "description": "done",
+                    "type": "integer"
+                },
+                "pending": {
+                    "description": "waiting for the guide",
+                    "type": "integer"
+                },
+                "total": {
+                    "type": "integer"
+                },
+                "upcoming": {
+                    "description": "accepted, not finished",
+                    "type": "integer"
+                }
+            }
+        },
+        "traveller.Trip": {
+            "type": "object",
+            "properties": {
+                "amount": {
+                    "type": "integer"
+                },
+                "can_pay": {
+                    "type": "boolean"
+                },
+                "code": {
+                    "type": "string"
+                },
+                "end": {
+                    "type": "string"
+                },
+                "id": {
+                    "type": "string"
+                },
+                "image": {
+                    "type": "string"
+                },
+                "kind": {
+                    "description": "tour | stay",
+                    "type": "string"
+                },
+                "payment_status": {
+                    "type": "string"
+                },
+                "place": {
+                    "type": "string"
+                },
+                "start": {
+                    "type": "string"
+                },
+                "status": {
+                    "type": "string"
+                },
+                "subtitle": {
+                    "description": "guide name / room",
+                    "type": "string"
+                },
+                "title": {
+                    "type": "string"
+                }
+            }
+        },
+        "wallet.Balances": {
+            "type": "object",
+            "properties": {
+                "available": {
+                    "description": "can be withdrawn now",
+                    "type": "integer"
+                },
+                "awaiting_review": {
+                    "description": "tour finished, waiting for a master admin",
+                    "type": "integer"
+                },
+                "earned": {
+                    "description": "released, all time",
+                    "type": "integer"
+                },
+                "in_escrow": {
+                    "description": "paid, tour not finished yet",
+                    "type": "integer"
+                },
+                "in_withdrawal": {
+                    "description": "requested, not paid yet",
+                    "type": "integer"
+                },
+                "withdrawn": {
+                    "description": "paid out, all time",
+                    "type": "integer"
+                }
+            }
+        },
+        "wallet.DashboardResponse": {
+            "type": "object",
+            "properties": {
+                "balances": {
+                    "$ref": "#/definitions/wallet.Balances"
+                },
+                "can_withdraw": {
+                    "type": "boolean"
+                },
+                "earnings": {
+                    "type": "array",
+                    "items": {
+                        "$ref": "#/definitions/wallet.EarningResponse"
+                    }
+                },
+                "min_withdrawal": {
+                    "type": "integer"
+                },
+                "month": {
+                    "$ref": "#/definitions/wallet.MonthStats"
+                },
+                "payout_account": {
+                    "$ref": "#/definitions/wallet.PayoutAccountResponse"
+                },
+                "why_not": {
+                    "type": "string"
+                },
+                "withdrawals": {
+                    "type": "array",
+                    "items": {
+                        "$ref": "#/definitions/wallet.WithdrawalResponse"
+                    }
+                }
+            }
+        },
+        "wallet.DecisionRequest": {
+            "type": "object",
+            "required": [
+                "note"
+            ],
+            "properties": {
+                "note": {
+                    "type": "string",
+                    "maxLength": 500,
+                    "minLength": 5,
+                    "example": "Called the traveller — tour went well"
+                }
+            }
+        },
+        "wallet.EarningPage": {
+            "type": "object",
+            "properties": {
+                "items": {
+                    "type": "array",
+                    "items": {
+                        "$ref": "#/definitions/wallet.EarningResponse"
+                    }
+                },
+                "meta": {
+                    "$ref": "#/definitions/response.PageMeta"
+                }
+            }
+        },
+        "wallet.EarningResponse": {
+            "type": "object",
+            "properties": {
+                "amount": {
+                    "type": "integer"
+                },
+                "booking_code": {
+                    "type": "string"
+                },
+                "booking_id": {
+                    "type": "string"
+                },
+                "booking_status": {
+                    "type": "string"
+                },
+                "commission": {
+                    "type": "integer"
+                },
+                "commission_percent": {
+                    "type": "number"
+                },
+                "created_at": {
+                    "type": "string"
+                },
+                "decided_at": {
+                    "type": "string"
+                },
+                "decided_by": {
+                    "type": "string"
+                },
+                "gross": {
+                    "type": "integer"
+                },
+                "guide_id": {
+                    "description": "admin",
+                    "type": "string"
+                },
+                "guide_name": {
+                    "description": "admin",
+                    "type": "string"
+                },
+                "id": {
+                    "type": "string"
+                },
+                "integrity_ok": {
+                    "description": "admin",
+                    "type": "boolean"
+                },
+                "note": {
+                    "type": "string"
+                },
+                "state": {
+                    "description": "State: for pending ones — \"in_escrow\" (tour not finished) or \"ready\" (waiting for a master admin)",
+                    "type": "string"
+                },
+                "status": {
+                    "description": "pending | released | reversed",
+                    "type": "string"
+                },
+                "tour_end": {
+                    "type": "string"
+                },
+                "tour_title": {
+                    "type": "string"
+                },
+                "traveller": {
+                    "type": "string"
+                }
+            }
+        },
+        "wallet.LedgerEntry": {
+            "type": "object",
+            "properties": {
+                "amount": {
+                    "type": "integer"
+                },
+                "balance_after": {
+                    "type": "integer"
+                },
+                "created_at": {
+                    "type": "string"
+                },
+                "kind": {
+                    "type": "string"
+                },
+                "note": {
+                    "type": "string"
+                },
+                "ref_id": {
+                    "type": "string"
+                },
+                "ref_type": {
+                    "type": "string"
+                },
+                "seq": {
+                    "type": "integer"
+                }
+            }
+        },
+        "wallet.MonthStats": {
+            "type": "object",
+            "properties": {
+                "bookings": {
+                    "description": "new bookings this month",
+                    "type": "integer"
+                },
+                "commission": {
+                    "description": "CholoBangladesh fee",
+                    "type": "integer"
+                },
+                "completed": {
+                    "description": "tours completed this month",
+                    "type": "integer"
+                },
+                "earnings": {
+                    "description": "your share",
+                    "type": "integer"
+                },
+                "gross": {
+                    "description": "travellers paid",
+                    "type": "integer"
+                },
+                "month": {
+                    "type": "string"
+                },
+                "paid_tours": {
+                    "description": "payments confirmed this month",
+                    "type": "integer"
+                }
+            }
+        },
+        "wallet.PaidRequest": {
+            "type": "object",
+            "required": [
+                "transaction_id"
+            ],
+            "properties": {
+                "note": {
+                    "type": "string",
+                    "maxLength": 500
+                },
+                "transaction_id": {
+                    "type": "string",
+                    "maxLength": 64,
+                    "minLength": 4,
+                    "example": "9KD7AB2X1Q"
+                }
+            }
+        },
+        "wallet.PayoutAccountRequest": {
+            "type": "object",
+            "required": [
+                "account_name",
+                "account_number",
+                "method",
+                "password"
+            ],
+            "properties": {
+                "account_name": {
+                    "type": "string",
+                    "maxLength": 100,
+                    "minLength": 2,
+                    "example": "Rahim Uddin"
+                },
+                "account_number": {
+                    "type": "string",
+                    "maxLength": 30,
+                    "minLength": 6,
+                    "example": "01711000001"
+                },
+                "bank_name": {
+                    "type": "string",
+                    "maxLength": 100,
+                    "example": "BRAC Bank"
+                },
+                "branch": {
+                    "type": "string",
+                    "maxLength": 100,
+                    "example": "Gulshan"
+                },
+                "method": {
+                    "type": "string",
+                    "enum": [
+                        "bkash",
+                        "nagad",
+                        "rocket",
+                        "upay",
+                        "bank"
+                    ],
+                    "example": "bkash"
+                },
+                "password": {
+                    "description": "re-authentication",
+                    "type": "string",
+                    "maxLength": 128
+                },
+                "routing_number": {
+                    "type": "string",
+                    "maxLength": 20,
+                    "example": "060261726"
+                }
+            }
+        },
+        "wallet.PayoutAccountResponse": {
+            "type": "object",
+            "properties": {
+                "account_name": {
+                    "type": "string"
+                },
+                "bank_name": {
+                    "type": "string"
+                },
+                "branch": {
+                    "type": "string"
+                },
+                "cooldown_until": {
+                    "description": "withdrawals paused until then",
+                    "type": "string"
+                },
+                "masked": {
+                    "type": "string",
+                    "example": "•••• 0001"
+                },
+                "method": {
+                    "type": "string"
+                },
+                "updated_at": {
+                    "type": "string"
+                }
+            }
+        },
+        "wallet.RejectRequest": {
+            "type": "object",
+            "required": [
+                "reason"
+            ],
+            "properties": {
+                "reason": {
+                    "type": "string",
+                    "maxLength": 300,
+                    "minLength": 5,
+                    "example": "Account name does not match the guide"
+                }
+            }
+        },
+        "wallet.StatsBucket": {
+            "type": "object",
+            "properties": {
+                "bookings": {
+                    "description": "new bookings created",
+                    "type": "integer"
+                },
+                "earnings": {
+                    "description": "guide's share of confirmed payments (৳)",
+                    "type": "integer"
+                },
+                "label": {
+                    "type": "string",
+                    "example": "Dec"
+                },
+                "paid": {
+                    "description": "payments confirmed",
+                    "type": "integer"
+                },
+                "start": {
+                    "description": "first day of the bucket (Dhaka time)",
+                    "type": "string",
+                    "example": "2026-12-01"
+                }
+            }
+        },
+        "wallet.StatsResponse": {
+            "type": "object",
+            "properties": {
+                "buckets": {
+                    "type": "array",
+                    "items": {
+                        "$ref": "#/definitions/wallet.StatsBucket"
+                    }
+                },
+                "range": {
+                    "description": "day | week | month | year",
+                    "type": "string"
+                },
+                "totals": {
+                    "description": "all time",
+                    "allOf": [
+                        {
+                            "$ref": "#/definitions/wallet.StatusCounts"
+                        }
+                    ]
+                }
+            }
+        },
+        "wallet.StatusCounts": {
+            "type": "object",
+            "properties": {
+                "accepted": {
+                    "type": "integer"
+                },
+                "cancelled": {
+                    "description": "cancelled + declined",
+                    "type": "integer"
+                },
+                "completed": {
+                    "type": "integer"
+                },
+                "pending": {
+                    "type": "integer"
+                },
+                "total": {
+                    "type": "integer"
+                }
+            }
+        },
+        "wallet.SummaryResponse": {
+            "type": "object",
+            "properties": {
+                "escrow_amount": {
+                    "type": "integer"
+                },
+                "escrow_count": {
+                    "type": "integer"
+                },
+                "paid_this_month": {
+                    "type": "integer"
+                },
+                "ready_amount": {
+                    "type": "integer"
+                },
+                "ready_count": {
+                    "type": "integer"
+                },
+                "requested_amount": {
+                    "type": "integer"
+                },
+                "requested_count": {
+                    "type": "integer"
+                },
+                "wallets_total": {
+                    "description": "sum of all available balances",
+                    "type": "integer"
+                }
+            }
+        },
+        "wallet.WalletDetail": {
+            "type": "object",
+            "properties": {
+                "balances": {
+                    "$ref": "#/definitions/wallet.Balances"
+                },
+                "chain_error": {
+                    "type": "string"
+                },
+                "chain_ok": {
+                    "type": "boolean"
+                },
+                "earnings": {
+                    "type": "array",
+                    "items": {
+                        "$ref": "#/definitions/wallet.EarningResponse"
+                    }
+                },
+                "email": {
+                    "type": "string"
+                },
+                "entries": {
+                    "type": "integer"
+                },
+                "guide_id": {
+                    "type": "string"
+                },
+                "guide_name": {
+                    "type": "string"
+                },
+                "has_payout_account": {
+                    "type": "boolean"
+                },
+                "ledger": {
+                    "type": "array",
+                    "items": {
+                        "$ref": "#/definitions/wallet.LedgerEntry"
+                    }
+                },
+                "payout_account": {
+                    "$ref": "#/definitions/wallet.PayoutAccountResponse"
+                },
+                "withdrawals": {
+                    "type": "array",
+                    "items": {
+                        "$ref": "#/definitions/wallet.WithdrawalResponse"
+                    }
+                }
+            }
+        },
+        "wallet.WalletPage": {
+            "type": "object",
+            "properties": {
+                "items": {
+                    "type": "array",
+                    "items": {
+                        "$ref": "#/definitions/wallet.WalletRow"
+                    }
+                },
+                "meta": {
+                    "$ref": "#/definitions/response.PageMeta"
+                }
+            }
+        },
+        "wallet.WalletRow": {
+            "type": "object",
+            "properties": {
+                "balances": {
+                    "$ref": "#/definitions/wallet.Balances"
+                },
+                "email": {
+                    "type": "string"
+                },
+                "entries": {
+                    "type": "integer"
+                },
+                "guide_id": {
+                    "type": "string"
+                },
+                "guide_name": {
+                    "type": "string"
+                },
+                "has_payout_account": {
+                    "type": "boolean"
+                }
+            }
+        },
+        "wallet.WithdrawRequest": {
+            "type": "object",
+            "required": [
+                "amount",
+                "password"
+            ],
+            "properties": {
+                "amount": {
+                    "type": "integer",
+                    "minimum": 1,
+                    "example": 2000
+                },
+                "password": {
+                    "type": "string",
+                    "maxLength": 128
+                }
+            }
+        },
+        "wallet.WithdrawalPage": {
+            "type": "object",
+            "properties": {
+                "items": {
+                    "type": "array",
+                    "items": {
+                        "$ref": "#/definitions/wallet.WithdrawalResponse"
+                    }
+                },
+                "meta": {
+                    "$ref": "#/definitions/response.PageMeta"
+                }
+            }
+        },
+        "wallet.WithdrawalResponse": {
+            "type": "object",
+            "properties": {
+                "account_name": {
+                    "type": "string"
+                },
+                "admin_note": {
+                    "type": "string"
+                },
+                "amount": {
+                    "type": "integer"
+                },
+                "bank_name": {
+                    "type": "string"
+                },
+                "branch": {
+                    "type": "string"
+                },
+                "code": {
+                    "type": "string"
+                },
+                "guide_id": {
+                    "type": "string"
+                },
+                "guide_name": {
+                    "type": "string"
+                },
+                "guide_phone": {
+                    "type": "string"
+                },
+                "id": {
+                    "type": "string"
+                },
+                "integrity_ok": {
+                    "type": "boolean"
+                },
+                "masked": {
+                    "type": "string"
+                },
+                "method": {
+                    "type": "string"
+                },
+                "reject_reason": {
+                    "type": "string"
+                },
+                "requested_at": {
+                    "type": "string"
+                },
+                "reviewed_at": {
+                    "type": "string"
+                },
+                "reviewed_by": {
+                    "type": "string"
+                },
+                "routing_number": {
+                    "type": "string"
+                },
+                "shared_account": {
+                    "description": "admin: how many OTHER guides use the same payout account number (fraud signal)",
+                    "type": "integer"
+                },
+                "status": {
+                    "type": "string"
+                },
+                "transaction_id": {
+                    "type": "string"
                 }
             }
         }

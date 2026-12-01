@@ -57,6 +57,12 @@ func (s *Service) PayOnline(ctx context.Context, userID, bookingID uuid.UUID, ip
 	if s.gw == nil {
 		return nil, domain.ErrGatewayDisabled
 	}
+	// Security: an applied coupon is validated AGAIN right before payment (window, status, limits).
+	if cur, err := s.repo.GetBooking(ctx, bookingID); err == nil && cur.UserID == userID && cur.CouponID != nil {
+		if err := s.coupon.Recheck(ctx, shared.CouponHotel, bookingID); err != nil {
+			return nil, err
+		}
+	}
 	var b *domain.Booking
 	err := s.repo.Tx(ctx, func(r domain.Repository) error {
 		var err error

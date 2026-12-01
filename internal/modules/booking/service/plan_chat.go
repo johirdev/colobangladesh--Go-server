@@ -189,6 +189,9 @@ func toMessage(m *domain.Message, viewer uuid.UUID) dto.MessageResponse {
 		return r
 	}
 	r.Sender, r.Mine = person(m.Sender, *m.SenderID), *m.SenderID == viewer
+	if m.Kind == domain.MessageAdmin {
+		r.Kind, r.Sender.Role = domain.MessageAdmin, shared.RoleAdmin
+	}
 	return r
 }
 
@@ -276,10 +279,15 @@ func (s *Service) Messages(ctx context.Context, viewer uuid.UUID, role string, b
 }
 
 // SendMessage posts a chat message (tourist or guide of a paid booking).
+// An admin can step into the conversation of any paid (or refunded) booking — even after the tour —
+// to help or mediate; the message is kind "admin" and both sides see it live.
 func (s *Service) SendMessage(ctx context.Context, viewer uuid.UUID, role string, bookingID uuid.UUID, req dto.MessageRequest) (*dto.MessageResponse, error) {
 	b, err := s.load(ctx, viewer, role, bookingID)
 	if err != nil {
 		return nil, err
+	}
+	if role == shared.RoleAdmin && !b.IsParty(viewer) {
+		return s.adminMessage(ctx, viewer, b, req)
 	}
 	if !b.IsParty(viewer) {
 		return nil, domain.ErrReadOnly
@@ -323,4 +331,28 @@ func (s *Service) UnreadMessages(ctx context.Context, viewer uuid.UUID) (*dto.Un
 		out.Total += r.Count
 	}
 	return out, nil
+}
+
+func (s *Service) adminMessage(ctx context.Context, adminID uuid.UUID, b *domain.Booking, req dto.MessageRequest) (*dto.MessageResponse, error) {
+	if !b.IsPaid() && b.PaymentStatus != domain.PayRefunded {
+		return nil, domain.ErrChatClosed
+	}
+	body := strings.TrimSpace(req.Body)
+	if body == "" {
+		return nil, apperror.ErrValidation
+	}
+	m := &domain.Message{ID: uuid.Must(uuid.NewV7()), BookingID: b.ID, SenderID: &adminID, Kind: domain.MessageAdmin,
+		Body: body, CreatedAt: time.Now().UTC()}
+	if err := s.repo.CreateMessage(ctx, m); err != nil {
+		return nil, err
+	}
+	if p, err := s.repo.GetPerson(ctx, adminID); err == nil {
+		m.Sender = p
+	}
+	s.notify.Push(ctx, []string{realtime.UserRoom(b.UserID)}, realtime.EvMessageNew, toMessage(m, b.UserID))
+	s.notify.Push(ctx, []string{realtime.UserRoom(b.GuideID)}, realtime.EvMessageNew, toMessage(m, b.GuideID))
+	s.ops.Record(ctx, shared.AdminAction{AdminID: adminID, Action: shared.ActChatMessage, TargetType: shared.TargetBooking,
+		TargetID: b.ID, TargetCode: b.Code, Note: body})
+	r := toMessage(m, adminID)
+	return &r, nil
 }

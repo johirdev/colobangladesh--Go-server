@@ -29,7 +29,8 @@ type Module struct {
 
 func New(d *shared.Deps, gw *payment.Aamarpay) *Module {
 	svc := service.New(repository.NewPostgres(d.DB), service.Options{Notify: d.Notify, Gateway: gw,
-		PublicAPIURL: d.Config.App.PublicAPIURL, FrontendURL: d.Config.App.FrontendURL})
+		PublicAPIURL: d.Config.App.PublicAPIURL, FrontendURL: d.Config.App.FrontendURL, Ops: d.Ops, Coupons: d.Coupons,
+		Commission: d.Commission, LedgerKey: service.DeriveLedgerKey(d.Config.Security.DataEncryptionKey)})
 	if gw == nil {
 		slog.Warn("aamarPay not configured (AAMARPAY_URL / STORE_ID / SIGNATURE_KEY): online payment disabled")
 	} else {
@@ -63,7 +64,7 @@ func (m *Module) Routes(rg *gin.RouterGroup) {
 	rg.POST("/payments/aamarpay/:tran_id/verify", middleware.NoStore(), auth, payLimit, h.CheckTransaction)
 	rg.GET("/messages/unread", middleware.NoStore(), auth, h.UnreadMessages)
 
-	b := rg.Group("/bookings", middleware.NoStore(), auth)
+	b := rg.Group("/bookings", middleware.NoStore(), auth, d.AdminPerm(shared.PermBookingsView))
 	{
 		b.POST("", tourist, createLimit, h.Create)
 		b.GET("/me", tourist, h.ListMine)
@@ -80,23 +81,26 @@ func (m *Module) Routes(rg *gin.RouterGroup) {
 		b.GET("/:id/plan", h.GetPlan)
 		b.PUT("/:id/plan", planLimit, h.SavePlan)
 		b.GET("/:id/messages", h.Messages)
-		b.POST("/:id/messages", msgLimit, h.SendMessage)
+		b.POST("/:id/messages", msgLimit, d.AdminPerm(shared.PermChatSupport), h.SendMessage)
 	}
 
 	adm := rg.Group("/admin", middleware.NoStore(), auth, middleware.RequireRole(shared.RoleAdmin))
 	{
-		adm.GET("/bookings", h.AdminBookings)
-		adm.POST("/bookings/:id/complete", h.AdminComplete)
-		adm.POST("/bookings/:id/cancel", h.AdminCancel)
-		adm.GET("/transactions", h.AdminTransactions)
-		adm.GET("/transactions/:tran_id", h.AdminTransaction)
-		adm.GET("/trip-plans", h.AdminPlans)
-		adm.GET("/payments", h.AdminPayments)
-		adm.POST("/payments/:id/verify", h.VerifyPayment)
-		adm.POST("/payments/:id/reject", h.RejectPayment)
-		adm.GET("/payment-methods", h.AdminMethods)
-		adm.POST("/payment-methods", h.CreateMethod)
-		adm.PATCH("/payment-methods/:id", h.UpdateMethod)
-		adm.DELETE("/payment-methods/:id", h.DeleteMethod)
+		adm.GET("/bookings", d.Perm(shared.PermBookingsView), h.AdminBookings)
+		adm.POST("/bookings/:id/complete", d.Perm(shared.PermBookingsManage), h.AdminComplete)
+		adm.POST("/bookings/:id/cancel", d.Perm(shared.PermBookingsManage), h.AdminCancel)
+		adm.GET("/transactions", d.Perm(shared.PermPaymentsView), h.AdminTransactions)
+		adm.GET("/transactions/:tran_id", d.Perm(shared.PermPaymentsView), h.AdminTransaction)
+		adm.GET("/trip-plans", d.Perm(shared.PermTripPlansView), h.AdminPlans)
+		adm.GET("/payments", d.Perm(shared.PermPaymentsView), h.AdminPayments)
+		adm.POST("/payments/:id/verify", d.Perm(shared.PermPaymentsManage), h.VerifyPayment)
+		adm.POST("/payments/:id/reject", d.Perm(shared.PermPaymentsManage), h.RejectPayment)
+		adm.GET("/payment-methods", d.Perm(shared.PermPaymentsView), h.AdminMethods)
+		adm.POST("/payment-methods", d.Perm(shared.PermPaymentsManage), h.CreateMethod)
+		adm.PATCH("/payment-methods/:id", d.Perm(shared.PermPaymentsManage), h.UpdateMethod)
+		adm.DELETE("/payment-methods/:id", d.Perm(shared.PermPaymentsManage), h.DeleteMethod)
 	}
 }
+
+// CouponTarget exposes guide bookings to the coupon module (prices are only changed through it).
+func (m *Module) CouponTarget() shared.CouponTargets { return m.svc }

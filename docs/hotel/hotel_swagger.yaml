@@ -42,6 +42,9 @@ definitions:
       check_out_time:
         example: "12:00"
         type: string
+      commission_custom:
+        description: own negotiated rate (else the platform rate)
+        type: boolean
       commission_percent:
         example: 10
         type: number
@@ -158,6 +161,47 @@ definitions:
       upazila_id:
         type: integer
     type: object
+  dto.AdminVerification:
+    properties:
+      by_id:
+        description: admin only
+        type: string
+      by_name:
+        description: the admin (first name only for guests)
+        type: string
+      contact_name:
+        description: who answered at the hotel (hotel + admin)
+        type: string
+      note:
+        description: hotel + admin
+        type: string
+      verified_at:
+        type: string
+    type: object
+  dto.AdminVerifyRequest:
+    properties:
+      contact_name:
+        example: Rahim (front desk)
+        maxLength: 100
+        type: string
+      note:
+        example: Called the front desk, room 204 is held for the guest
+        maxLength: 500
+        minLength: 3
+        type: string
+      outcome:
+        enum:
+        - confirmed
+        - issue
+        example: confirmed
+        type: string
+      tour_booking_id:
+        description: the guide booking this check was made for
+        type: string
+    required:
+    - note
+    - outcome
+    type: object
   dto.AuthResponse:
     properties:
       access_token:
@@ -249,6 +293,11 @@ definitions:
       accepted_at:
         description: when the hotel confirmed the request
         type: string
+      admin_verification:
+        allOf:
+        - $ref: '#/definitions/dto.AdminVerification'
+        description: Set once a CholoBangladesh admin phoned the hotel and confirmed
+          the stay ("Verified by CholoBangladesh").
       adults:
         example: 2
         type: integer
@@ -293,11 +342,17 @@ definitions:
         type: number
       completed_at:
         type: string
+      coupon_hint:
+        example: COX•••25
+        type: string
       created_at:
         type: string
       currency:
         example: BDT
         type: string
+      discount_amount:
+        example: 1500
+        type: integer
       guest:
         allOf:
         - $ref: '#/definitions/dto.BookingGuest'
@@ -327,6 +382,10 @@ definitions:
         type: array
       nights:
         example: 3
+        type: integer
+      original_amount:
+        description: before the coupon
+        example: 28000
         type: integer
       paid_at:
         type: string
@@ -413,6 +472,10 @@ definitions:
         maximum: 50
         minimum: 0
         type: number
+      use_default:
+        description: UseDefault = drop the hotel's own rate and follow the platform
+          hotel rate again (percent is ignored).
+        type: boolean
     type: object
   dto.CompleteHotelRegistrationRequest:
     properties:
@@ -1012,6 +1075,9 @@ definitions:
       check_out_time:
         example: "12:00"
         type: string
+      commission_custom:
+        description: own negotiated rate (else the platform rate)
+        type: boolean
       commission_percent:
         example: 10
         type: number
@@ -2117,6 +2183,10 @@ paths:
       - in: query
         name: from
         type: string
+      - description: 'admin only: one traveller''s stays'
+        in: query
+        name: guest_id
+        type: string
       - description: admin only
         in: query
         name: hotel_id
@@ -2221,6 +2291,43 @@ paths:
       security:
       - BearerAuth: []
       summary: Cancel a hotel booking (support) — optionally mark it refunded
+      tags:
+      - H9. Admin · Hotel bookings & money
+  /admin/hotel-bookings/{id}/verify:
+    post:
+      consumes:
+      - application/json
+      description: |-
+        "confirmed" marks the stay "Verified by CholoBangladesh" (and accepts an unanswered request on the
+        hotel's behalf); "issue" is only logged. Every call goes to the staff activity log.
+      parameters:
+      - description: Booking ID
+        format: uuid
+        in: path
+        name: id
+        required: true
+        type: string
+      - description: Call outcome
+        in: body
+        name: body
+        required: true
+        schema:
+          $ref: '#/definitions/dto.AdminVerifyRequest'
+      produces:
+      - application/json
+      responses:
+        "200":
+          description: OK
+          schema:
+            allOf:
+            - $ref: '#/definitions/response.Body'
+            - properties:
+                data:
+                  $ref: '#/definitions/dto.BookingResponse'
+              type: object
+      security:
+      - BearerAuth: []
+      summary: Record a phone call to the hotel about a stay (confirmed / issue)
       tags:
       - H9. Admin · Hotel bookings & money
   /admin/hotel-payouts:
@@ -3090,6 +3197,10 @@ paths:
       - in: query
         name: from
         type: string
+      - description: 'admin only: one traveller''s stays'
+        in: query
+        name: guest_id
+        type: string
       - description: admin only
         in: query
         name: hotel_id
@@ -3193,6 +3304,10 @@ paths:
       parameters:
       - in: query
         name: from
+        type: string
+      - description: 'admin only: one traveller''s stays'
+        in: query
+        name: guest_id
         type: string
       - description: admin only
         in: query

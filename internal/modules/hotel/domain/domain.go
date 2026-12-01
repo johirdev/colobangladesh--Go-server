@@ -145,6 +145,7 @@ type Hotel struct {
 	ReviewedAt           *time.Time
 	IsFeatured           bool
 	CommissionPercent    float64
+	CommissionCustom     bool // own negotiated rate; otherwise it follows the platform hotel rate
 	MinPrice             *int
 	MaxPrice             *int
 	RatingAvg            float64
@@ -332,6 +333,11 @@ type Booking struct {
 	NightlyBreakdown  jsonb.JSON `gorm:"type:jsonb"`
 	Subtotal          int
 	TotalAmount       int
+	OriginalAmount    *int       // price before a coupon (nil = no coupon)
+	DiscountAmount    int        // coupon discount funded by CholoBangladesh
+	CouponID          *uuid.UUID `gorm:"type:uuid"`
+	CouponHint        *string
+	CommissionRateID  *uuid.UUID `gorm:"type:uuid"` // the platform rate used (nil = hotel's own rate)
 	Currency          string
 	CommissionPercent float64
 	CommissionAmount  int
@@ -352,12 +358,19 @@ type Booking struct {
 	CreatedAt         time.Time
 	UpdatedAt         time.Time
 
+	// A CholoBangladesh admin phoned the hotel and confirmed this stay.
+	AdminVerifiedAt  *time.Time
+	AdminVerifiedBy  *uuid.UUID `gorm:"type:uuid"`
+	AdminVerifyNote  *string
+	HotelContactName *string
+
 	HasReview bool `gorm:"->"` // filled by queries
 
 	Hotel     *HotelRef  `gorm:"foreignKey:HotelID"`
 	Room      *RoomRef   `gorm:"foreignKey:RoomTypeID"`
 	User      *PersonRef `gorm:"foreignKey:UserID;references:UserID"`
 	UserLogin *LoginRef  `gorm:"foreignKey:UserID"`
+	Verifier  *PersonRef `gorm:"foreignKey:AdminVerifiedBy;references:UserID"`
 }
 
 func (Booking) TableName() string { return "hotel_bookings" }

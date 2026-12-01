@@ -381,7 +381,7 @@ func bookingRefs(q *gorm.DB) *gorm.DB {
 	unscoped := func(db *gorm.DB) *gorm.DB { return db.Unscoped() }
 	return q.Preload("Hotel", unscoped).Preload("Hotel.District").
 		Preload("Room", unscoped).Preload("Room.Images", func(db *gorm.DB) *gorm.DB { return db.Order("position") }).
-		Preload("User").Preload("UserLogin")
+		Preload("User").Preload("UserLogin").Preload("Verifier")
 }
 
 func (r *postgres) CreateBooking(ctx context.Context, b *domain.Booking) error {

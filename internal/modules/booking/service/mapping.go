@@ -33,7 +33,7 @@ func toBooking(b *domain.Booking, viewer uuid.UUID, role string) dto.BookingResp
 	r := dto.BookingResponse{ID: b.ID.String(), Code: b.Code, Status: b.Status, PaymentStatus: b.PaymentStatus,
 		TourDate: b.TourDate.Format(dateFmt), EndDate: b.EndDate.Format(dateFmt),
 		Days: int(b.EndDate.Sub(b.TourDate).Hours()/24) + 1, StartTime: b.StartTime, GroupSize: b.GroupSize,
-		PricingType: b.PricingType, UnitPrice: b.UnitPrice, TotalAmount: b.TotalAmount, Currency: b.Currency, Note: b.Note,
+		PricingType: b.PricingType, UnitPrice: b.UnitPrice, TotalAmount: b.TotalAmount, OriginalAmount: b.OriginalAmount, DiscountAmount: b.DiscountAmount, CouponHint: b.CouponHint, Currency: b.Currency, Note: b.Note,
 		StatusReason: b.StatusReason, HasReview: b.HasReview, HasPlan: b.HasPlan, CompletionNote: b.CompletionNote,
 		AcceptedAt: b.AcceptedAt, PaidAt: b.PaidAt, CompletedAt: b.CompletedAt, CancelledAt: b.CancelledAt,
 		CreatedAt: b.CreatedAt, Guide: person(b.Guide, b.GuideID), Tourist: person(b.User, b.UserID)}

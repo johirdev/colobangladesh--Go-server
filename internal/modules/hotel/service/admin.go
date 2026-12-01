@@ -105,8 +105,18 @@ func (s *Service) AdminReview(ctx context.Context, adminID, id uuid.UUID, action
 	return s.AdminHotel(ctx, id)
 }
 
-func (s *Service) AdminSetCommission(ctx context.Context, id uuid.UUID, pct float64) (*dto.AdminHotelResponse, error) {
-	if err := s.repo.UpdateHotel(ctx, id, map[string]any{"commission_percent": pct}); err != nil {
+// AdminSetCommission gives a hotel its own negotiated rate, or (useDefault) puts it back on the platform rate.
+// Only NEW booking requests use the change — existing stays keep the % they were booked with.
+func (s *Service) AdminSetCommission(ctx context.Context, id uuid.UUID, pct float64, useDefault bool) (*dto.AdminHotelResponse, error) {
+	f := map[string]any{"commission_percent": pct, "commission_custom": true}
+	if useDefault {
+		rate, ok := s.platformRate(ctx)
+		if !ok {
+			return nil, domain.ErrIntegrity
+		}
+		f = map[string]any{"commission_percent": rate.Percent, "commission_custom": false}
+	}
+	if err := s.repo.UpdateHotel(ctx, id, f); err != nil {
 		return nil, web.As(err, web.ErrNotFound, domain.ErrHotelNotFound)
 	}
 	return s.AdminHotel(ctx, id)
@@ -133,7 +143,11 @@ func (s *Service) AdminStats(ctx context.Context) (*dto.PlatformStats, error) {
 // ================================================================== bookings
 
 func (s *Service) AdminBookings(ctx context.Context, q dto.BookingQuery) (response.Page[dto.BookingResponse], error) {
-	res, err := s.repo.ListBookings(ctx, bookingFilter(q))
+	f := bookingFilter(q)
+	if id, err := uuid.Parse(q.GuestID); err == nil {
+		f.UserID = id
+	}
+	res, err := s.repo.ListBookings(ctx, f)
 	if err != nil {
 		return response.Page[dto.BookingResponse]{}, err
 	}
@@ -189,6 +203,9 @@ func (s *Service) AdminCancel(ctx context.Context, adminID, id uuid.UUID, req dt
 		Body: body, Link: touristLink(b.ID)})
 	s.notify.Notify(ctx, []uuid.UUID{b.OwnerID}, shared.Notification{Type: "hotel_booking.cancelled", Title: "Booking cancelled · " + b.Code,
 		Body: "CholoBangladesh cancelled this booking: " + req.Reason, Link: hotelLink(b.ID)})
+	s.ops.Record(ctx, shared.AdminAction{AdminID: adminID, Action: shared.ActHotelCancelled, TargetType: shared.TargetHotelBooking,
+		TargetID: b.ID, TargetCode: b.Code, Note: req.Reason, Meta: map[string]any{"refunded": b.PaymentStatus == domain.PayRefunded,
+			"amount": b.TotalAmount, "hotel": hotelName(b), "guest_id": b.UserID.String()}})
 	r := s.toBooking(b, shared.RoleAdmin)
 	return &r, nil
 }

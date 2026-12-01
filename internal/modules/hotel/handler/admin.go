@@ -111,7 +111,7 @@ func (h *Handler) AdminCommission(c *gin.Context) {
 		if !web.BindJSON(c, &req) {
 			return
 		}
-		res, err := h.svc.AdminSetCommission(c.Request.Context(), id, req.Percent)
+		res, err := h.svc.AdminSetCommission(c.Request.Context(), id, req.Percent, req.UseDefault)
 		reply(c, http.StatusOK, "commission updated", res, err)
 	})
 }
@@ -356,5 +356,29 @@ func (h *Handler) AdminReviewVisibility(c *gin.Context) {
 		}
 		res, err := h.svc.AdminReviewVisibility(c.Request.Context(), id, req.Visible)
 		reply(c, http.StatusOK, "updated", res, err)
+	})
+}
+
+// AdminVerify godoc
+//
+//	@Summary		Record a phone call to the hotel about a stay (confirmed / issue)
+//	@Description	"confirmed" marks the stay "Verified by CholoBangladesh" (and accepts an unanswered request on the
+//	@Description	hotel's behalf); "issue" is only logged. Every call goes to the staff activity log.
+//	@Tags			H9. Admin · Hotel bookings & money
+//	@Accept			json
+//	@Produce		json
+//	@Security		BearerAuth
+//	@Param			id		path		string					true	"Booking ID"	format(uuid)
+//	@Param			body	body		dto.AdminVerifyRequest	true	"Call outcome"
+//	@Success		200		{object}	response.Body{data=dto.BookingResponse}
+//	@Router			/admin/hotel-bookings/{id}/verify [post]
+func (h *Handler) AdminVerify(c *gin.Context) {
+	withID(c, "id", func(id uuid.UUID) {
+		var req dto.AdminVerifyRequest
+		if !web.BindJSON(c, &req) {
+			return
+		}
+		res, err := h.svc.AdminVerify(c.Request.Context(), web.UserID(c), id, req)
+		reply(c, http.StatusOK, "call recorded", res, err)
 	})
 }

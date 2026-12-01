@@ -75,14 +75,22 @@ import (
 	"cholobangladesh-server/internal/config"
 	apphttp "cholobangladesh-server/internal/http"
 	"cholobangladesh-server/internal/modules/booking"
+	bookingsvc "cholobangladesh-server/internal/modules/booking/service"
 	"cholobangladesh-server/internal/modules/chat"
+	"cholobangladesh-server/internal/modules/coupon"
+	"cholobangladesh-server/internal/modules/finance"
 	"cholobangladesh-server/internal/modules/geo"
 	"cholobangladesh-server/internal/modules/gig"
 	"cholobangladesh-server/internal/modules/hotel"
 	"cholobangladesh-server/internal/modules/meta"
 	"cholobangladesh-server/internal/modules/notification"
+	"cholobangladesh-server/internal/modules/ops"
+	"cholobangladesh-server/internal/modules/traveller"
+	"cholobangladesh-server/internal/modules/wallet"
+
 	"cholobangladesh-server/internal/modules/review"
 	"cholobangladesh-server/internal/modules/spot"
+	"cholobangladesh-server/internal/modules/staff"
 	"cholobangladesh-server/internal/modules/user"
 	"cholobangladesh-server/internal/platform/cache"
 	"cholobangladesh-server/internal/platform/captcha"
@@ -98,6 +106,7 @@ import (
 	"cholobangladesh-server/pkg/ratelimit"
 	"cholobangladesh-server/pkg/token"
 	"cholobangladesh-server/pkg/validation"
+	"github.com/google/uuid"
 )
 
 func main() {
@@ -185,6 +194,13 @@ func run() error {
 	// Feature modules authenticate through the user module's session validator.
 	deps.Sessions = userModule.Service
 
+	// Staff hierarchy: every admin route asks it what the caller may do (CEO / master / super admin).
+	staffModule := staff.New(deps, userModule.Service)
+	deps.Staff = staffModule.Service
+	if err := staffModule.Start(ctx); err != nil {
+		return fmt.Errorf("staff: %w", err)
+	}
+
 	geoModule := geo.New(deps)
 	if err := geoModule.Start(ctx); err != nil {
 		return fmt.Errorf("geo: %w", err)
@@ -194,21 +210,48 @@ func run() error {
 		return err
 	}
 
+	// Staff activity log: booking + hotel record who completed / cancelled / confirmed what.
+	opsModule := ops.New(deps)
+	deps.Ops = opsModule.Service
+
+	// Platform commission (finance): booking + hotel freeze the current signed rate onto each booking.
+	financeModule := finance.New(deps)
+	if err := financeModule.Start(ctx); err != nil {
+		return fmt.Errorf("finance: %w", err)
+	}
+	deps.Commission = financeModule.Service
+
+	// Coupons: booking + hotel re-check an applied coupon before payment (wired after they exist).
+	deps.Coupons = &shared.CouponHook{}
+
 	bookingModule := booking.New(deps, gateway)
 	hotelModule, err := hotel.New(deps, gateway, userModule.Service)
 	if err != nil {
 		return fmt.Errorf("hotel: %w", err)
 	}
+	couponModule := coupon.New(deps, bookingModule.CouponTarget(), hotelModule.Service)
+	deps.Coupons.Impl = couponModule.Service
+
+	// Guide wallet: escrow until the tour, master-admin release, withdrawals paid with a transaction id.
+	splitKey := bookingsvc.DeriveLedgerKey(cfg.Security.DataEncryptionKey)
+	walletModule, err := wallet.New(deps, func(id uuid.UUID, total, commission, guide int, pct float64, rate *uuid.UUID, at time.Time, hash string) bool {
+		return bookingsvc.VerifySplit(splitKey, id, total, commission, guide, pct, rate, at, hash)
+	}, userModule.Service)
+	if err != nil {
+		return fmt.Errorf("wallet: %w", err)
+	}
+
 	chatModule := chat.New(deps)
 	rt.OnPresence(chatModule.PresenceChanged) // chat contacts see online / offline live
 	handler, err := apphttp.NewRouter(deps, userModule, metaModule, geoModule, spot.New(deps),
-		gig.New(deps), bookingModule, review.New(deps), notifyModule, chatModule, hotelModule)
+		gig.New(deps), bookingModule, review.New(deps), notifyModule, chatModule, hotelModule, opsModule, staffModule, couponModule, financeModule, walletModule, traveller.New(deps))
 	if err != nil {
 		return err
 	}
 	rt.Run(ctx)
 	bookingModule.Start(ctx)
 	hotelModule.Start(ctx)
+	walletModule.Start(ctx)
 	notifyModule.Service.StartCleanup(ctx)
 
 	// /socket.io/ is served outside gin (long-lived connections, own CORS); everything else is the API.

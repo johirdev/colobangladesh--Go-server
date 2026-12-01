@@ -187,6 +187,7 @@ const (
 	EventAccountDeleted  = "user.deleted"
 	EventStatusChanged   = "admin.user_status_changed"
 	EventRoleChanged     = "admin.user_role_changed"
+	EventStaffCreated    = "staff.account_created"
 	EventKYCSubmitted    = "guide.kyc_submitted"
 	EventKYCApproved     = "guide.kyc_approved"
 	EventKYCRejected     = "guide.kyc_rejected"

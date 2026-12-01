@@ -163,14 +163,14 @@ func (m *Module) Routes(rg *gin.RouterGroup) {
 
 	adm := rg.Group("/admin", middleware.NoStore(), auth, middleware.RequireRole(string(domain.RoleAdmin)))
 	{
-		adm.GET("/users", h.AdminListUsers)
-		adm.GET("/users/:id", h.AdminGetUser)
-		adm.PATCH("/users/:id/status", h.AdminSetUserStatus)
-		adm.PATCH("/users/:id/role", h.AdminSetUserRole)
-		adm.GET("/guide-verifications", h.AdminListVerifications)
-		adm.GET("/guide-verifications/:id", h.AdminGetVerification)
-		adm.POST("/guide-verifications/:id/approve", h.AdminApproveVerification)
-		adm.POST("/guide-verifications/:id/reject", h.AdminRejectVerification)
+		adm.GET("/users", d.Perm(shared.PermUsersView), h.AdminListUsers)
+		adm.GET("/users/:id", d.Perm(shared.PermUsersView), h.AdminGetUser)
+		adm.PATCH("/users/:id/status", d.Perm(shared.PermUsersManage), h.AdminSetUserStatus)
+		adm.PATCH("/users/:id/role", d.Perm(shared.PermUsersManage), h.AdminSetUserRole)
+		adm.GET("/guide-verifications", d.Perm(shared.PermGuidesView, shared.PermGuidesVerify), h.AdminListVerifications)
+		adm.GET("/guide-verifications/:id", d.Perm(shared.PermGuidesVerify), h.AdminGetVerification)
+		adm.POST("/guide-verifications/:id/approve", d.Perm(shared.PermGuidesVerify), h.AdminApproveVerification)
+		adm.POST("/guide-verifications/:id/reject", d.Perm(shared.PermGuidesVerify), h.AdminRejectVerification)
 	}
 }
 

@@ -44,7 +44,7 @@ func New(d *shared.Deps, gw *payment.Aamarpay, accounts handler.Accounts) (*Modu
 	svc := service.New(service.Options{Repo: repository.NewPostgres(d.DB), Files: files, Gateway: gw, Notify: d.Notify,
 		Cipher: cipher, LedgerKey: service.DeriveLedgerKey(d.Config.Security.DataEncryptionKey),
 		MaxUpload: d.Config.Security.MaxUploadBytes, PublicAPIURL: d.Config.App.PublicAPIURL,
-		FrontendURL: d.Config.App.FrontendURL, Redis: d.Redis})
+		FrontendURL: d.Config.App.FrontendURL, Redis: d.Redis, Ops: d.Ops, Coupons: d.Coupons, Commission: d.Commission})
 	if gw == nil {
 		slog.Warn("hotel module: aamarPay not configured, hotel online payment disabled")
 	}
@@ -158,24 +158,25 @@ func (m *Module) Routes(rg *gin.RouterGroup) {
 	// ---- H8/H9. CholoBangladesh admin
 	adm := rg.Group("/admin", middleware.NoStore(), auth, admin)
 	{
-		adm.GET("/hotels/stats", h.AdminStats)
-		adm.GET("/hotels", h.AdminHotels)
-		adm.GET("/hotels/:id", h.AdminHotel)
-		adm.GET("/hotels/:id/settlement", h.AdminSettlement)
-		adm.POST("/hotels/:id/payouts", sensitive, h.AdminCreatePayout)
-		adm.PATCH("/hotels/:id/commission", h.AdminCommission)
-		adm.PATCH("/hotels/:id/featured", h.AdminFeature)
-		adm.POST("/hotels/:id/:action", h.AdminDecide)
+		adm.GET("/hotels/stats", m.d.Perm(shared.PermDashboard, shared.PermHotelsView), h.AdminStats)
+		adm.GET("/hotels", m.d.Perm(shared.PermHotelsView), h.AdminHotels)
+		adm.GET("/hotels/:id", m.d.Perm(shared.PermHotelsView), h.AdminHotel)
+		adm.GET("/hotels/:id/settlement", m.d.Perm(shared.PermHotelsPayouts, shared.PermPaymentsView), h.AdminSettlement)
+		adm.POST("/hotels/:id/payouts", m.d.Perm(shared.PermHotelsPayouts), sensitive, h.AdminCreatePayout)
+		adm.PATCH("/hotels/:id/commission", m.d.Perm(shared.PermHotelsManage), h.AdminCommission)
+		adm.PATCH("/hotels/:id/featured", m.d.Perm(shared.PermHotelsManage), h.AdminFeature)
+		adm.POST("/hotels/:id/:action", m.d.Perm(shared.PermHotelsManage), h.AdminDecide)
 
-		adm.GET("/hotel-bookings", h.AdminBookings)
-		adm.GET("/hotel-bookings/:id", h.AdminBooking)
-		adm.POST("/hotel-bookings/:id/cancel", h.AdminCancel)
-		adm.GET("/hotel-transactions", h.AdminPayments)
-		adm.GET("/hotel-transactions/:tran_id", h.AdminPayment)
-		adm.POST("/hotel-transactions/:tran_id/refunded", h.AdminRefunded)
-		adm.GET("/hotel-payouts", h.AdminPayouts)
-		adm.GET("/hotel-reviews", h.AdminReviews)
-		adm.PATCH("/hotel-reviews/:id/visibility", h.AdminReviewVisibility)
+		adm.GET("/hotel-bookings", m.d.Perm(shared.PermHotelBookingsView), h.AdminBookings)
+		adm.POST("/hotel-bookings/:id/verify", m.d.Perm(shared.PermHotelBookingsManage), h.AdminVerify)
+		adm.GET("/hotel-bookings/:id", m.d.Perm(shared.PermHotelBookingsView), h.AdminBooking)
+		adm.POST("/hotel-bookings/:id/cancel", m.d.Perm(shared.PermHotelBookingsManage), h.AdminCancel)
+		adm.GET("/hotel-transactions", m.d.Perm(shared.PermPaymentsView), h.AdminPayments)
+		adm.GET("/hotel-transactions/:tran_id", m.d.Perm(shared.PermPaymentsView), h.AdminPayment)
+		adm.POST("/hotel-transactions/:tran_id/refunded", m.d.Perm(shared.PermPaymentsManage), h.AdminRefunded)
+		adm.GET("/hotel-payouts", m.d.Perm(shared.PermHotelsPayouts, shared.PermPaymentsView), h.AdminPayouts)
+		adm.GET("/hotel-reviews", m.d.Perm(shared.PermReviewsModerate), h.AdminReviews)
+		adm.PATCH("/hotel-reviews/:id/visibility", m.d.Perm(shared.PermReviewsModerate), h.AdminReviewVisibility)
 	}
 }
 

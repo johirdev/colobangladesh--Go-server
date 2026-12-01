@@ -104,7 +104,7 @@ Running it again is safe: accounts that already exist are skipped. **Every seede
 
 | Role | Name | Login (email) | Login (phone) | Notes |
 |---|---|---|---|---|
-| admin | Super Admin | `admin@cholobangladesh.com` | — | Can review KYC and suspend users |
+| admin · **CEO** | Super Admin | `admin@cholobangladesh.com` | — | Staff role **CEO** = full access: every admin module, creates master/super admins, edits role permissions (see [Admin console & staff management](#admin-console--staff-management)) |
 | moderator | Content Moderator | `moderator@cholobangladesh.com` | — | Manages divisions, districts, upazilas and tourist spots (`/manage/*`) |
 | user | Emma Watson | `emma@example.com` | — | Tourist 🇬🇧 London, onboarding done |
 | user | John Carter | `john@example.com` | — | Tourist 🇺🇸 New York |
@@ -116,6 +116,187 @@ Running it again is safe: accounts that already exist are skipped. **Every seede
 Guides can log in with either their email or their phone. All three appear in `GET /api/v1/guides`.
 
 > The bootstrap admin from `.env` (`ADMIN_EMAIL` / `ADMIN_PASSWORD`) is a separate account, created automatically at startup. It exists for production; use the seeded admin for development.
+>
+> **Staff roles:** every admin account needs a *staff role* (CEO / master admin / super admin) or it can open nothing in the admin console. Seeded admins and the bootstrap admin are made **CEO** automatically, and at every start the API makes sure at least one active CEO exists. All other staff are created by the CEO in **Admin console → Management → Staff & admins** — not by the seed.
+> The `moderator` account is *not* staff: it only manages content (`/manage/*`) and cannot open admin routes.
+
+---
+
+## Admin console & staff management
+
+Who runs the platform, what each person may do, and who handled what. Modules: `internal/modules/staff` (hierarchy, permissions, staff audit) and `internal/modules/ops` (activity log, team stats, targets, hotel phone confirmations). Swagger tag **19. Admin · Staff & roles**.
+
+### Hierarchy
+
+```
+CEO (management) ── full access, always · the only role that edits role permissions
+ └── Master admins ── run the marketplace: guides, users, hotels, payments · monitor their team
+      └── Super admins ── serve travellers, guides & hotels by chat / phone · report to ONE master admin
+```
+
+Example: 50 super admins and 5 master admins → each master admin gets a team of ~10 (**Org chart** shows the split). A master admin's team can be moved to another master admin in one click (CEO).
+
+| Role (`staff_role`) | Default access | Can create / manage staff? |
+|---|---|---|
+| `ceo` | **Everything** (not editable) | Anyone, incl. other CEOs · edits role permissions |
+| `master_admin` | Dashboard · users (view + suspend) · guides (KYC decisions, gigs) · hotels (approve, commission) · guide & hotel bookings · payments (verify, refunds, payment numbers) · reviews · chat support · team stats + targets · staff list (own team) | Only if the CEO grants `staff.manage` — and then only super admins in their own team |
+| `super_admin` | Dashboard · view users / guides / hotels · guide bookings (complete / cancel) · hotel bookings (phone-confirm, cancel) · trip plans · chat support · own stats | No |
+
+Not given to master admins by default: `hotels.payouts` (paying hotels) and `staff.manage`. Super admins cannot see payments, suspend users or open NID documents. The CEO changes any of this in **Roles & permissions** (applies within ~1 minute).
+
+### Permissions (by console module)
+
+| Module | Permissions |
+|---|---|
+| Overview | `dashboard.view` |
+| Users | `users.view`, `users.manage` |
+| Guides | `guides.view`, `guides.verify` ⚠, `gigs.manage` |
+| Hotels | `hotels.view`, `hotels.manage`, `hotels.payouts` ⚠ |
+| Guide bookings | `bookings.view`, `bookings.manage`, `trip_plans.view` |
+| Hotel bookings | `hotel_bookings.view`, `hotel_bookings.manage` |
+| Payments | `payments.view`, `payments.manage` ⚠ |
+| Support | `chat.support`, `reviews.moderate` |
+| Content | `content.manage` |
+| Team performance | `team.view`, `team.targets` |
+| Staff management | `staff.view`, `staff.manage` ⚠ |
+
+⚠ = sensitive (money / personal documents / staff). The list lives in one place — `internal/shared/staff.go` (`PermissionCatalog`). **Adding a module:** add its permissions there, guard its routes with `d.Perm(shared.PermX)` and add `perm: [...]` to its menu item in the frontend (`dashboard-shell.tsx`); it then shows up in the CEO's matrix automatically.
+
+### Rules (enforced by the API, not only the UI)
+
+* Every `/admin/*` route checks a permission (`d.Perm(...)`); routes shared with tourists/guides (e.g. `GET /bookings/{id}`, booking chat) check admins with `d.AdminPerm(...)`. An admin account **without a staff record has no access** (`403 STAFF_PERMISSION_DENIED`).
+* You manage only staff **below your rank**; a master admin only the super admins in **their own team**.
+* Nobody bans, deletes or demotes **themselves**; the **last active CEO** cannot be banned, deleted or demoted.
+* A master admin who still has a team cannot be deleted or demoted — move the team first (`409 STAFF_HAS_TEAM`).
+* A super admin must report to an **active master admin** (`422 STAFF_BAD_MANAGER`).
+* **Ban** = account suspended + signed out of every device at once. **Delete** = soft delete + signed out; their history stays.
+* Only the CEO edits role permissions (`403 STAFF_CEO_ONLY`). Staff writes are rate-limited (60/hour per admin).
+* Every staff change is written to `staff_audit_log` with actor, before/after and IP.
+
+### Admin console pages (frontend)
+
+| Menu | Page | Who |
+|---|---|---|
+| Management → Staff & admins | `/admin/staff` — create, edit role/title/manager, ban/unban, delete, move team | `staff.view` (buttons need `staff.manage`) |
+| Management → Org chart | `/admin/staff/org` — CEO → master admins → super admins | `staff.view` |
+| Management → Roles & permissions | `/admin/staff/roles` — module × role matrix (editable by the CEO) | `staff.view` |
+| Management → Team & targets | `/admin/team` — monthly tours completed / hotels confirmed / cancellations per admin vs. target, activity log | `team.view` (targets: `team.targets`) |
+| Management → Staff audit log | `/admin/staff/audit` | `staff.view` |
+
+The sidebar shows only the modules your role allows, plus your role badge and who you report to. Opening a page you may not use shows "No access" instead of failing calls.
+
+### Operations: who handled what
+
+* **Activity log** (`admin_actions`): tour completed, tour cancelled (+ refund), hotel confirmed by phone, hotel problem, hotel stay cancelled (+ refund), admin chat message — each with the admin, time and note. Shown as **"Handled by"** on a booking and in **Team & targets**.
+* **Monthly targets** (`admin_targets`): e.g. `admin1@…` → 20 tours / 30 hotel calls a month, with progress bars. The CEO sets anyone's; a master admin sets their team's.
+* **Hotel phone confirmation:** on a guide booking (`/admin/bookings/{id}` → "This trip") or a hotel booking, the admin calls the hotel (numbers listed) and records *Hotel confirmed ✓* or *Report a problem*. Confirmed → the traveller sees **"Verified by CholoBangladesh"**, the hotel is notified, and a request the hotel had not answered is accepted for it so the guest can pay.
+* **Admin in chat:** admins with `chat.support` can write into a traveller ↔ guide chat; their messages are marked **Admin** (blue) on every side.
+
+### API
+
+| Method & path | Permission |
+|---|---|
+| `GET /admin/staff/me` | any staff (my role + permissions; drives the menu) |
+| `GET /admin/staff` · `/org` · `/roles` · `/audit` · `/{id}` | `staff.view` (scoped to your team unless CEO) |
+| `POST /admin/staff` · `PATCH /admin/staff/{id}` · `PATCH /{id}/status` · `DELETE /{id}` · `POST /{id}/move-team` | `staff.manage` + hierarchy rules |
+| `PUT /admin/staff/roles/{master_admin\|super_admin}` | CEO only |
+| `GET /admin/ops/actions` · `GET /admin/ops/team?month=YYYY-MM` | `team.view` (actions also with `bookings.view` / `hotel_bookings.view`) |
+| `PUT /admin/ops/team/{id}/target` | `team.targets` |
+| `POST /admin/hotel-bookings/{id}/verify` | `hotel_bookings.manage` |
+| `GET /admin/bookings?tourist_id=&guide_id=` · `GET /admin/hotel-bookings?guest_id=` | `bookings.view` / `hotel_bookings.view` |
+
+### Tables (migrations `00017`–`00019`)
+
+| Table | Purpose |
+|---|---|
+| `staff_members` | One row per staff account: `staff_role`, `reports_to` (master admin of a super admin), `title`, `created_by`. Checks: a super admin always has a manager; a CEO never does. |
+| `staff_role_permissions` | `(staff_role, permission)` grants for master / super admins (the CEO is implicit). |
+| `staff_audit_log` | Append-only: created, updated, banned, unbanned, deleted, team moved, role permissions changed — actor, target, before/after, IP, user agent. |
+| `admin_actions` | Operations log (who completed / cancelled / confirmed what), feeds "Handled by" and team stats. |
+| `admin_targets` | Monthly targets per admin. |
+| `hotel_bookings.admin_verified_*` | The phone confirmation (who, when, contact at the hotel, note). |
+
+Staff still sign in through `users` (`role = admin`) — the same hardened login, lockout, token versions and session revocation as everyone else — while their hierarchy and permissions live in these separate tables. Permissions are cached in Redis for 60 s and cleared on every change.
+
+### Guide wallet & payouts (module `internal/modules/wallet`, Swagger tag **22. Guide wallet & payouts**)
+
+Fiverr-style escrow — the full flow with diagrams, security layers and API is in **[docs/PAYMENTS.md](docs/PAYMENTS.md)**.
+
+1. Traveller pays → commission frozen → the guide's share is **in escrow** (`guide_earnings`, `pending`).
+2. After the tour ends, a **master admin** checks with the traveller and **releases** it to the guide's wallet (or reverses it).
+3. The guide adds a **payout account** (bKash / Nagad / Rocket / Upay / bank, password required, encrypted) and **withdraws** (password, ৳500–৳200,000).
+4. The master admin sends the money manually and records the **transaction ID**; the guide sees it with the date. Rejecting or cancelling returns the money.
+
+Guide: `/guide` (cover + profile, wallet: available / in escrow / waiting for review / withdrawn, this month, payout account, earnings, withdrawals).
+Staff: **Finance → Guide payouts** (`/admin/payouts`) — permissions `payouts.view`, `payouts.review`, `payouts.pay` (master admins by default).
+Security: encrypted account numbers, append-only **hash-chained** ledger (tampering is detected and blocks money), signed earnings and withdrawals, password re-confirmation, 24 h cooldown after an account change, duplicate-account and duplicate-transaction-ID checks, audited number reveals.
+
+### Platform commission (module `internal/modules/finance`, Swagger tag **21. Finance**)
+
+CholoBangladesh keeps a share of every paid booking, Fiverr-style. **CEO only by default** (`finance.view`, `finance.commission` can be granted). Console: **Finance → Platform commission** (`/admin/finance`).
+
+| | Guide tours | Hotel stays |
+|---|---|---|
+| Default | **20 %** | **10 %** |
+| When it is fixed | when the traveller's payment is **confirmed** (aamarPay success or an admin verifying a bKash TrxID) | when the **booking request** is made |
+| Per-provider override | — | a hotel can have its own negotiated rate (`commission_custom`); "Use platform rate" puts it back |
+| On a rate change | applies from the next confirmed payment | every hotel on the platform rate moves; their next requests use it |
+
+* Split: `fee = round(price × % / 100)` on the price **before** a platform coupon; `commission + guide/hotel share = amount paid`. Platform coupons come out of the platform's side.
+* Guides see "Your earnings" (estimate before payment, fixed after) on each booking; travellers never see it.
+
+Security:
+
+| Layer | What it does |
+|---|---|
+| Access | `finance.commission` on the route (CEO by default), reason required, 0–50 %, rate-limited, typed confirmation in the UI |
+| History | `commission_rates` is **append-only** — a database trigger rejects UPDATE / DELETE — so who changed the fee, when and why can't be rewritten |
+| Signatures | Every rate row is HMAC-SHA256 signed (key derived from `DATA_ENCRYPTION_KEY`). A row whose signature fails is **ignored** (the last valid rate is used) and flagged "Tampered" in the console |
+| Frozen money | Each guide booking stores the rate id, %, fee, guide share and an HMAC `money_hash`; admins see `integrity_ok`. Hotel stays keep their existing integrity hash. Rate changes never touch settled bookings |
+| Fail-safe | If no valid rate can be read, a confirmed payment still settles at the platform default and an alert is logged |
+| Audit | Every change → staff activity log (`commission.changed`, from → to, hotels moved) |
+
+| Method & path | Permission |
+|---|---|
+| `GET /admin/finance/commission` (current rates + signed history) · `GET /admin/finance/revenue?month=YYYY-MM` | `finance.view` |
+| `PUT /admin/finance/commission/{guide\|hotel}` `{percent, reason}` | `finance.commission` |
+| `PATCH /admin/hotels/{id}/commission` `{percent}` or `{use_default: true}` | `hotels.manage` |
+
+Tables (migrations `00021`–`00022`): `commission_rates`; commission columns on `bookings`; `hotels.commission_custom`; `hotel_bookings.commission_rate_id`.
+
+### Discount coupons (module `internal/modules/coupon`, Swagger tag **20. Coupons**)
+
+District coupons funded by CholoBangladesh. **CEO only by default** — the CEO can grant `coupons.view` / `coupons.manage` to other roles in *Roles & permissions*. Console: **Marketing → Discount coupons** (`/admin/coupons`).
+
+* A coupon belongs to **one district** and works for **guided tours** (the tour's tourist spot is in the district), **hotel stays** (the hotel is in the district) or **both**.
+* Percent (1–90 %, optional ৳ cap) or fixed ৳; minimum booking amount; **start / end time** (after the end the traveller sees *"coupon time expired"*); total uses and uses per traveller; pause / resume; new code; delete.
+* Travellers enter the code on their unpaid booking (guide booking page or hotel booking page). Every booking list, booking page, the hotel panel and the invoices show the coupon and the discount; each coupon lists the bookings that used it.
+
+Security, layer by layer:
+
+| Layer | What it does |
+|---|---|
+| Storage | The code is **never stored** — only `HMAC-SHA256(key derived from DATA_ENCRYPTION_KEY, code)` (`coupons.code_hash`, unique) + a masked hint (`COX•••25`). The plain code is shown to the admin **once**. |
+| Frontend | Format check (A–Z 0–9 -, 4–32) and friendly messages only — UX, not security. The browser never sends an amount. |
+| API edge | Auth + role `user`, BFF allow-list, route rate limit (20 / 10 min per user), wrong-code counter (5 misses → 15 min block). |
+| Rules | Status, start/end (server clock), district, booking kind, minimum, total + per-traveller limits — checked under a row lock on the coupon (no over-use races). Someone else's booking looks like "not found". |
+| Price | The server computes the discount and writes it onto the booking (`original_amount`, `discount_amount`, `total_amount = original − discount`). Hotels keep their share; CholoBangladesh's commission absorbs it and the booking's integrity hash is re-signed. |
+| Payment | `Recheck` runs again right before online and manual payment; an expired / paused / used-up coupon is removed, the full price is restored and the traveller is told why. |
+| Audit | Coupon created / edited / paused / resumed / code rotated / deleted → staff activity log with the admin's name. |
+
+Tables (migration `00020`): `coupons`, `coupon_redemptions` (one applied coupon per booking), discount columns on `bookings` and `hotel_bookings`.
+
+| Method & path | Who |
+|---|---|
+| `POST /coupons/apply` `{kind: guide\|hotel, booking_id, code}` · `POST /coupons/remove` | traveller (own unpaid booking) |
+| `GET /admin/coupons` · `GET /{id}` · `GET /{id}/redemptions` | `coupons.view` |
+| `POST /admin/coupons` (returns the code once) · `PATCH /{id}` · `POST /{id}/rotate` · `DELETE /{id}` | `coupons.manage` |
+
+### Troubleshooting
+
+* **`403 STAFF_PERMISSION_DENIED` for an admin:** the account has no staff record or its role lacks the permission → CEO: *Staff & admins* / *Roles & permissions*.
+* **Locked out (no CEO):** restart the API — `EnsureCEO` promotes the `ADMIN_EMAIL` account (or, without it, every admin without a staff record) to CEO when no active CEO exists.
+* **New `/admin/staff` routes return 404 after pulling:** an old `tmp/main.exe` is still holding port 8080 (air's new build cannot bind) → stop it (`taskkill /PID <pid> /F`, find it with `netstat -ano | findstr :8080`).
 
 ---
 
@@ -140,7 +321,7 @@ Hotels list their property, CholoBangladesh verifies it, travellers book rooms a
 | Hotel · Tanguar Haor Houseboat Inn | `haor.hotel@example.com` | `/hotel-panel/login` | **Waiting for verification** → approve it as admin |
 | Hotel · Paharpur Vihara Guest House | `paharpur.hotel@example.com` | `/hotel-panel/login` | **Draft** → see the "missing" checklist |
 | Traveller | `emma@example.com`, `john@example.com`, `tanvir@example.com` | `/login` | Search, book, pay (aamarPay sandbox), review |
-| Admin | `admin@cholobangladesh.com` | `/admin/login` | Verify hotels, commission, settlements & payouts, refunds, review moderation |
+| Admin (CEO) | `admin@cholobangladesh.com` | `/admin/login` | Verify hotels, commission, settlements & payouts, refunds, review moderation, **phone-confirm guests' stays** (`/admin/hotel-bookings` → booking → "Hotel confirmed ✓") |
 
 Usernames of the demo hotels: `oceanbreeze_coxs`, `coralblue_stmartin`, `sajek_cloudvalley`, `teagarden_srimangal`, `jaflong_riverside`, `kuakata_sunrise`, `mangrove_lodge`, `bandarban_hilltop`, `olddhaka_heritage`, `kaptai_lakeview`, `tanguar_boatinn`, `paharpur_guest`.
 Demo photos are royalty-free Unsplash images; demo trade-licence files are placeholders (the admin link will not open).
@@ -274,6 +455,9 @@ internal/
     dto/          request/response contracts (what the frontend sees)
     handler/      HTTP layer + swagger annotations
     module.go     wiring + routes
+  modules/staff/                   admin hierarchy (CEO → master → super admins), role permissions, staff audit
+  modules/ops/                     who-handled-what log, team stats, monthly targets
+  shared/staff.go                  permission catalog + d.Perm()/d.AdminPerm() route guards
 pkg/              reusable: apperror, response, token, password, secure, phone, ratelimit, validation, imageutil
 ```
 Dependency direction: `handler → service → domain ← repository`. To add a new module (booking, tour, ...), create `internal/modules/<name>` with the same layout and pass it to `NewRouter`.
@@ -289,6 +473,8 @@ Dependency direction: `handler → service → domain ← repository`. To add a 
 | `auth_identities` | Linked Google/Apple accounts. |
 | `user_sessions` | One row per device. Stores the refresh token SHA-256 and the previous hash, which is used to detect reuse. |
 | `audit_logs` | Security events: logins, lockouts, KYC views and decisions, status changes. |
+| `staff_members` · `staff_role_permissions` · `staff_audit_log` | Admin staff hierarchy, what each role may do, and every staff change (see [Admin console & staff management](#admin-console--staff-management)). |
+| `admin_actions` · `admin_targets` | Who handled which booking / hotel stay, and monthly targets per admin. |
 
 A single `users` table holds both roles (there is no separate guide-account table), so login, tokens and sessions work the same way for everyone. Role-specific data lives in the 1:1 profile tables, which keeps the hot auth table small and avoids many columns that are NULL for tourists.
 
@@ -310,6 +496,7 @@ The frontend reads `user.onboarding.next_step` after every login to decide which
 | Login | Lockout after `USER_MAX_FAILED_ATTEMPTS` (in `USER_FAILED_ATTEMPT_WINDOW`) for `USER_BLOCK_TIME`; per-IP block against credential stuffing; constant-time response for unknown users; bcrypt cost 12 |
 | Enumeration | OTP login and forgot-password give the same response whether or not the account exists |
 | Tokens | 15 min HS256 JWT (issuer, audience and algorithm pinned) + opaque 30 day refresh token, rotated on each use; reuse of an old token revokes the session. Logout, logout-all, password reset and suspension take effect immediately (session blacklist + `token_version`, cached in Redis). |
+| Admin access (RBAC) | Every admin route checks the caller's staff permission (CEO / master admin / super admin, editable by the CEO); admins without a staff record get nothing; hierarchy rules (rank, own team, last CEO) enforced in the API; every staff change audited with IP |
 | Data | NID encrypted with AES-256-GCM; KYC images stored as private Cloudinary assets that admins see through 10-minute signed URLs (every view is audited); public guide API never shows phone or email |
 | Uploads | File type detected from content, image decoded, pixel limit (decompression bombs), size limit |
 | Container | distroless, non-root, read-only FS, all capabilities dropped, no-new-privileges, DB and Redis bound to localhost |
@@ -333,8 +520,13 @@ The frontend reads `user.onboarding.next_step` after every login to decide which
 | **gig** | `internal/modules/gig` | Verified guides (KYC approved) publish one gig per spot with price (`per_person`/`per_group`), hours, group size, languages, includes/excludes, days, meeting point. **`FREE_GIG_LIMIT` (5) free**, more needs extra slots (admin grants now: `PUT /admin/guides/{id}/gig-quota`; paid purchase later) → `402 GIG_LIMIT_REACHED` | guide · public · admin |
 | **booking** | `internal/modules/booking` | Book → guide accepts → tour → guide completes → tourist pays (**default: bKash/Nagad/Rocket number + transaction ID**, admin verifies) | tourist · guide · admin |
 | **review** | `internal/modules/review` | 1–5 stars, comment, up to 5 photos after a completed tour; guide reply; admin hide. Ratings roll up to gig, guide and spot | tourist · guide · admin |
+| **staff** | `internal/modules/staff` | Admin hierarchy CEO → master admins → super admins, role permissions per console module, ban / delete / move team, staff audit log | staff (by permission) |
+| **wallet** | `internal/modules/wallet` | Guide escrow, master-admin release, hash-chained wallet, encrypted payout accounts, withdrawals paid with a transaction ID | guide · staff (by permission) |
+| **finance** | `internal/modules/finance` | Platform commission (guide 20 % / hotel 10 % default, CEO-editable, signed append-only history) and platform revenue | staff (by permission) |
+| **coupon** | `internal/modules/coupon` | District discount coupons for tours and hotel stays (hashed codes, server-side price, re-checked at payment) | traveller · staff (by permission) |
+| **ops** | `internal/modules/ops` | Who handled what (completions, cancellations, hotel phone confirmations, chat help), monthly team stats and targets | staff (by permission) |
 
-All endpoints are documented in Swagger (`/swagger/index.html`, tags 9–18).
+All endpoints are documented in Swagger (`/swagger/index.html`, tags 9–22). The money flow (payments → commission → escrow → wallet → payouts) is documented in [docs/PAYMENTS.md](docs/PAYMENTS.md).
 
 **Tourist spot autofill** (`POST /manage/tourist-spots/autofill {"name": "..."}`): returns an unsaved draft. Wikipedia/Wikimedia Commons always works (no key). Optional: `YOUTUBE_API_KEY` (videos), `GOOGLE_SEARCH_API_KEY` + `GOOGLE_SEARCH_CX` (more photos), `AI_AUTOFILL_ENABLED=true` + `ANTHROPIC_API_KEY` (Claude writes subtitle, description, highlights, best time, Bangla title).
 

@@ -71,8 +71,8 @@ func (m *Module) Routes(rg *gin.RouterGroup) {
 
 	adm := rg.Group("/admin", middleware.NoStore(), auth, middleware.RequireRole(shared.RoleAdmin))
 	{
-		adm.GET("/gigs", h.AdminList)
-		adm.PATCH("/gigs/:id/status", h.AdminSetStatus)
-		adm.PUT("/guides/:id/gig-quota", h.AdminSetQuota)
+		adm.GET("/gigs", m.d.Perm(shared.PermGuidesView), h.AdminList)
+		adm.PATCH("/gigs/:id/status", m.d.Perm(shared.PermGigsManage), h.AdminSetStatus)
+		adm.PUT("/guides/:id/gig-quota", m.d.Perm(shared.PermGigsManage), h.AdminSetQuota)
 	}
 }

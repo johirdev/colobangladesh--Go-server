@@ -75,21 +75,32 @@ type Booking struct {
 	PricingType    string
 	UnitPrice      int
 	TotalAmount    int
-	Currency       string
-	Status         string
-	PaymentStatus  string
-	Note           *string
-	ContactPhone   *string
-	StatusReason   *string
-	AcceptedAt     *time.Time
-	PaidAt         *time.Time
-	CompletedAt    *time.Time
-	CompletedBy    *uuid.UUID `gorm:"type:uuid"`
-	CompletionNote *string
-	CancelledAt    *time.Time
-	CancelledBy    *uuid.UUID `gorm:"type:uuid"`
-	CreatedAt      time.Time
-	UpdatedAt      time.Time
+	OriginalAmount *int       // price before a coupon (nil = no coupon)
+	DiscountAmount int        // coupon discount (total = original − discount)
+	CouponID       *uuid.UUID `gorm:"type:uuid"`
+	CouponHint     *string    // masked code, e.g. COX•••25
+	// Platform commission, frozen when the payment is confirmed (commission + guide = total).
+	CommissionPercent *float64
+	CommissionAmount  *int
+	GuideAmount       *int
+	CommissionRateID  *uuid.UUID `gorm:"type:uuid"`
+	SettledAt         *time.Time
+	MoneyHash         *string
+	Currency          string
+	Status            string
+	PaymentStatus     string
+	Note              *string
+	ContactPhone      *string
+	StatusReason      *string
+	AcceptedAt        *time.Time
+	PaidAt            *time.Time
+	CompletedAt       *time.Time
+	CompletedBy       *uuid.UUID `gorm:"type:uuid"`
+	CompletionNote    *string
+	CancelledAt       *time.Time
+	CancelledBy       *uuid.UUID `gorm:"type:uuid"`
+	CreatedAt         time.Time
+	UpdatedAt         time.Time
 
 	HasReview bool `gorm:"->"` // filled by queries
 	HasPlan   bool `gorm:"->"` // filled by queries
@@ -319,6 +330,7 @@ func (TripPlan) TableName() string { return "booking_trip_plans" }
 const (
 	MessageUser   = "user"
 	MessageSystem = "system" // posted by CholoBangladesh, no sender
+	MessageAdmin  = "admin"  // an admin stepping into the chat (support / mediation)
 )
 
 type Message struct {
@@ -413,6 +425,8 @@ type Repository interface {
 	ListPlans(ctx context.Context, f PlanFilter) (listing.Result[TripPlan], error)
 
 	CreateMessage(ctx context.Context, m *Message) error
+	SpotDistrict(ctx context.Context, spotID uuid.UUID) (int64, error)
+	GetPerson(ctx context.Context, userID uuid.UUID) (*PersonRef, error)
 	ListMessages(ctx context.Context, bookingID uuid.UUID, before *time.Time, limit int) ([]Message, error)
 	MarkMessagesRead(ctx context.Context, bookingID, reader uuid.UUID) (int64, error)
 	UnreadMessages(ctx context.Context, userID uuid.UUID) ([]UnreadRow, error)

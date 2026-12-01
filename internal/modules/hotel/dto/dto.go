@@ -125,6 +125,8 @@ type CreateBookingRequest struct {
 
 type CommissionRequest struct {
 	Percent float64 `json:"percent" binding:"gte=0,lte=50" example:"10"`
+	// UseDefault = drop the hotel's own rate and follow the platform hotel rate again (percent is ignored).
+	UseDefault bool `json:"use_default"`
 }
 
 type FeatureRequest struct {
@@ -137,6 +139,17 @@ type CreatePayoutRequest struct {
 	Method     string   `json:"method" binding:"required,oneof=bank bkash nagad rocket cash" example:"bank"`
 	Reference  string   `json:"reference" binding:"required,min=3,max=120" example:"DBBL-FT-88213450"`
 	Note       *string  `json:"note" binding:"omitempty,max=500" example:"November settlement"`
+}
+
+// AdminVerifyRequest: an admin phoned the hotel about this stay.
+//   - confirmed: the hotel has the booking, so the guest sees "Verified by CholoBangladesh". If the hotel had not
+//     answered the request yet, this also accepts it on the hotel's behalf (the guest can pay right away).
+//   - issue: something is wrong (no record, wrong room...) and is logged for follow-up; nothing changes for the guest.
+type AdminVerifyRequest struct {
+	Outcome       string  `json:"outcome" binding:"required,oneof=confirmed issue" example:"confirmed"`
+	ContactName   string  `json:"contact_name" binding:"omitempty,max=100" example:"Rahim (front desk)"`
+	Note          string  `json:"note" binding:"required,min=3,max=500" example:"Called the front desk, room 204 is held for the guest"`
+	TourBookingID *string `json:"tour_booking_id" binding:"omitempty,uuid"` // the guide booking this check was made for
 }
 
 type AdminCancelRequest struct {
@@ -186,6 +199,7 @@ type BookingQuery struct {
 	To            string `form:"to" binding:"omitempty,datetime=2006-01-02"`
 	Upcoming      bool   `form:"upcoming"`
 	HotelID       string `form:"hotel_id" binding:"omitempty,uuid"` // admin only
+	GuestID       string `form:"guest_id" binding:"omitempty,uuid"` // admin only: one traveller's stays
 	listing.Params
 }
 
@@ -324,6 +338,7 @@ type MyHotelResponse struct {
 	TradeLicenseNumber *string       `json:"trade_license_number"`
 	HasTradeLicense    bool          `json:"has_trade_license_file"`
 	CommissionPercent  float64       `json:"commission_percent" example:"10"`
+	CommissionCustom   bool          `json:"commission_custom"` // own negotiated rate (else the platform rate)
 	PayoutAccount      *PayoutAcct   `json:"payout_account"`
 	Missing            []string      `json:"missing"` // what still blocks "submit for verification"
 	CanSubmit          bool          `json:"can_submit"`
@@ -427,6 +442,9 @@ type BookingResponse struct {
 	NightlyBreakdown []Night       `json:"nightly_breakdown"`
 	Subtotal         int           `json:"subtotal" example:"26500"`
 	TotalAmount      int           `json:"total_amount" example:"26500"`
+	OriginalAmount   *int          `json:"original_amount,omitempty" example:"28000"` // before the coupon
+	DiscountAmount   int           `json:"discount_amount" example:"1500"`
+	CouponHint       *string       `json:"coupon_hint,omitempty" example:"COX•••25"`
 	Currency         string        `json:"currency" example:"BDT"`
 	Status           string        `json:"status" example:"confirmed" enums:"pending_payment,confirmed,checked_in,completed,cancelled,expired,no_show"`
 	PaymentStatus    string        `json:"payment_status" example:"paid" enums:"unpaid,paid,refunded"`
@@ -455,6 +473,17 @@ type BookingResponse struct {
 	CanNoShow   bool `json:"can_no_show"`
 	CanAccept   bool `json:"can_accept"` // hotel: confirm the request
 	CanReject   bool `json:"can_reject"`
+
+	// Set once a CholoBangladesh admin phoned the hotel and confirmed the stay ("Verified by CholoBangladesh").
+	AdminVerification *AdminVerification `json:"admin_verification,omitempty"`
+}
+
+type AdminVerification struct {
+	VerifiedAt  string  `json:"verified_at"`
+	ByName      string  `json:"by_name"`                // the admin (first name only for guests)
+	ByID        *string `json:"by_id,omitempty"`        // admin only
+	ContactName *string `json:"contact_name,omitempty"` // who answered at the hotel (hotel + admin)
+	Note        *string `json:"note,omitempty"`         // hotel + admin
 }
 
 type BookingPage = response.Page[BookingResponse]

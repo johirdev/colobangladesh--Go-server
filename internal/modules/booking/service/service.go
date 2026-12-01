@@ -30,24 +30,36 @@ import (
 
 type Options struct {
 	Notify       shared.Notifier
-	Gateway      *payment.Aamarpay // nil = online payment disabled
-	PublicAPIURL string            // payment callbacks
-	FrontendURL  string            // where tourists land after paying
+	Gateway      *payment.Aamarpay      // nil = online payment disabled
+	PublicAPIURL string                 // payment callbacks
+	FrontendURL  string                 // where tourists land after paying
+	Ops          shared.OpsLog          // staff activity log (who completed / cancelled)
+	Coupons      *shared.CouponHook     // re-checks an applied coupon right before payment
+	Commission   shared.CommissionRates // platform commission (frozen at payment confirmation)
+	LedgerKey    []byte                 // signs the commission split
 }
 
 type Service struct {
-	repo   domain.Repository
-	notify shared.Notifier
-	gw     *payment.Aamarpay
-	apiURL string
-	webURL string
+	repo      domain.Repository
+	notify    shared.Notifier
+	gw        *payment.Aamarpay
+	apiURL    string
+	webURL    string
+	ops       shared.OpsLog
+	coupon    *shared.CouponHook
+	rates     shared.CommissionRates
+	ledgerKey []byte
 }
 
 func New(repo domain.Repository, o Options) *Service {
 	if o.Notify == nil {
 		o.Notify = shared.NopNotifier{}
 	}
-	return &Service{repo: repo, notify: o.Notify, gw: o.Gateway, apiURL: o.PublicAPIURL, webURL: o.FrontendURL}
+	if o.Ops == nil {
+		o.Ops = shared.NopOps{}
+	}
+	return &Service{repo: repo, notify: o.Notify, gw: o.Gateway, apiURL: o.PublicAPIURL, webURL: o.FrontendURL, ops: o.Ops, coupon: o.Coupons,
+		rates: o.Commission, ledgerKey: o.LedgerKey}
 }
 
 var dhaka = func() *time.Location {
@@ -162,7 +174,14 @@ func (s *Service) ListForGuide(ctx context.Context, guideID uuid.UUID, q dto.Boo
 }
 
 func (s *Service) AdminList(ctx context.Context, adminID uuid.UUID, q dto.BookingQuery) (response.Page[dto.BookingResponse], error) {
-	return s.list(ctx, adminID, shared.RoleAdmin, domain.Filter{}, q)
+	var f domain.Filter
+	if id, err := uuid.Parse(q.TouristID); err == nil {
+		f.UserID = id
+	}
+	if id, err := uuid.Parse(q.GuideID); err == nil {
+		f.GuideID = id
+	}
+	return s.list(ctx, adminID, shared.RoleAdmin, f, q)
 }
 
 func (s *Service) list(ctx context.Context, viewer uuid.UUID, role string, f domain.Filter, q dto.BookingQuery) (response.Page[dto.BookingResponse], error) {
@@ -177,7 +196,16 @@ func (s *Service) list(ctx context.Context, viewer uuid.UUID, role string, f dom
 	if err != nil {
 		return response.Page[dto.BookingResponse]{}, err
 	}
-	return listing.Map(res, func(b *domain.Booking) dto.BookingResponse { return toBooking(b, viewer, role) }), nil
+	var rate *shared.CommissionRate
+	if role == shared.RoleGuide || role == shared.RoleAdmin {
+		cur := s.currentRate(ctx)
+		rate = &cur
+	}
+	return listing.Map(res, func(b *domain.Booking) dto.BookingResponse {
+		r := toBooking(b, viewer, role)
+		s.earnings(&r, b, role, rate)
+		return r
+	}), nil
 }
 
 // Get returns a booking to its tourist, its guide or an admin.
@@ -187,6 +215,7 @@ func (s *Service) Get(ctx context.Context, viewer uuid.UUID, role string, id uui
 		return nil, err
 	}
 	r := toBooking(b, viewer, role)
+	s.earnings(&r, b, role, nil)
 	return &r, nil
 }
 
@@ -371,12 +400,23 @@ func (s *Service) Cancel(ctx context.Context, actor uuid.UUID, role string, id u
 
 // AdminComplete: after the end date, once an admin has confirmed with the guide.
 func (s *Service) AdminComplete(ctx context.Context, adminID, id uuid.UUID, note string) (*dto.BookingResponse, error) {
-	return s.transition(ctx, id, change{actor: adminID, role: shared.RoleAdmin, to: domain.StatusCompleted, reason: note, admin: true})
+	res, err := s.transition(ctx, id, change{actor: adminID, role: shared.RoleAdmin, to: domain.StatusCompleted, reason: note, admin: true})
+	if err == nil {
+		s.ops.Record(ctx, shared.AdminAction{AdminID: adminID, Action: shared.ActTourCompleted, TargetType: shared.TargetBooking,
+			TargetID: id, TargetCode: res.Code, Note: note, Meta: map[string]any{"amount": res.TotalAmount, "tour_date": res.TourDate}})
+	}
+	return res, err
 }
 
 func (s *Service) AdminCancel(ctx context.Context, adminID, id uuid.UUID, req dto.AdminCancelRequest) (*dto.BookingResponse, error) {
-	return s.transition(ctx, id, change{actor: adminID, role: shared.RoleAdmin, to: domain.StatusCancelled,
+	res, err := s.transition(ctx, id, change{actor: adminID, role: shared.RoleAdmin, to: domain.StatusCancelled,
 		reason: req.Reason, admin: true, refund: req.Refunded})
+	if err == nil {
+		s.ops.Record(ctx, shared.AdminAction{AdminID: adminID, Action: shared.ActTourCancelled, TargetType: shared.TargetBooking,
+			TargetID: id, TargetCode: res.Code, Note: req.Reason,
+			Meta: map[string]any{"refunded": res.PaymentStatus == domain.PayRefunded, "amount": res.TotalAmount, "payment_status": res.PaymentStatus}})
+	}
+	return res, err
 }
 
 // ================================================================== manual payments (fallback)
@@ -395,6 +435,11 @@ func (s *Service) Methods(ctx context.Context, activeOnly bool) ([]dto.PaymentMe
 
 // SubmitPayment records a manual mobile-banking payment for an accepted booking.
 func (s *Service) SubmitPayment(ctx context.Context, userID, bookingID uuid.UUID, req dto.SubmitPaymentRequest) (*dto.PaymentResponse, error) {
+	if b, err := s.repo.GetBooking(ctx, bookingID); err == nil && b.UserID == userID {
+		if err := s.coupon.Recheck(ctx, shared.CouponGuide, bookingID); err != nil {
+			return nil, err
+		}
+	}
 	m, err := s.repo.GetMethod(ctx, uuid.MustParse(req.MethodID))
 	if err != nil || !m.IsActive {
 		return nil, domain.ErrMethodNotFound
@@ -480,7 +525,13 @@ func (s *Service) ReviewPayment(ctx context.Context, adminID, id uuid.UUID, veri
 			if verify {
 				f["paid_at"] = time.Now().UTC()
 			}
-			return r.UpdateBooking(ctx, *p.BookingID, f)
+			if err := r.UpdateBooking(ctx, *p.BookingID, f); err != nil {
+				return err
+			}
+			if verify {
+				return s.settle(ctx, r, *p.BookingID) // platform commission frozen now
+			}
+			return nil
 		}
 		return nil
 	})

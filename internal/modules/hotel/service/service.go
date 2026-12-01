@@ -36,6 +36,9 @@ type Options struct {
 	PublicAPIURL string
 	FrontendURL  string
 	Redis        *redis.Client
+	Ops          shared.OpsLog // staff activity log
+	Coupons      *shared.CouponHook
+	Commission   shared.CommissionRates // platform hotel rate
 }
 
 type Service struct {
@@ -50,6 +53,9 @@ type Service struct {
 	webURL    string
 	rdb       *redis.Client
 	loc       *time.Location
+	ops       shared.OpsLog
+	coupon    *shared.CouponHook
+	rates     shared.CommissionRates
 }
 
 func New(o Options) *Service {
@@ -61,9 +67,13 @@ func New(o Options) *Service {
 	if n == nil {
 		n = shared.NopNotifier{}
 	}
-	return &Service{repo: o.Repo, files: o.Files, gw: o.Gateway, notify: n, cipher: o.Cipher, ledgerKey: o.LedgerKey,
+	svc := &Service{repo: o.Repo, files: o.Files, gw: o.Gateway, notify: n, cipher: o.Cipher, ledgerKey: o.LedgerKey,
 		maxBytes: o.MaxUpload, apiURL: strings.TrimRight(o.PublicAPIURL, "/"), webURL: strings.TrimRight(o.FrontendURL, "/"),
-		rdb: o.Redis, loc: loc}
+		rdb: o.Redis, loc: loc, ops: o.Ops, coupon: o.Coupons, rates: o.Commission}
+	if svc.ops == nil {
+		svc.ops = shared.NopOps{}
+	}
+	return svc
 }
 
 // DeriveLedgerKey derives the money-ledger HMAC key from the data encryption key, so no new
@@ -328,7 +338,7 @@ func (s *Service) toMine(h *domain.Hotel) dto.MyHotelResponse {
 	res := dto.MyHotelResponse{HotelResponse: toDetail(h, false), Status: h.Status, StatusReason: h.StatusReason,
 		SubmittedAt: tsp(h.SubmittedAt), ReviewedAt: tsp(h.ReviewedAt), DivisionID: h.DivisionID, DistrictID: h.DistrictID,
 		UpazilaID: h.UpazilaID, TradeLicenseNumber: h.TradeLicenseNumber, HasTradeLicense: h.TradeLicensePublicID != nil,
-		CommissionPercent: h.CommissionPercent, Missing: missing,
+		CommissionPercent: h.CommissionPercent, CommissionCustom: h.CommissionCustom, Missing: missing,
 		CanSubmit: len(missing) == 0 && (h.Status == domain.HotelDraft || h.Status == domain.HotelRejected),
 		CreatedAt: ts(h.CreatedAt)}
 	if h.PayoutMethod != nil {
@@ -388,11 +398,12 @@ func (s *Service) toBooking(b *domain.Booking, viewer string) dto.BookingRespons
 	r := dto.BookingResponse{ID: b.ID.String(), Code: b.Code, RoomTypeID: b.RoomTypeID.String(), RoomName: b.RoomName,
 		CheckIn: b.CheckIn.Format(time.DateOnly), CheckOut: b.CheckOut.Format(time.DateOnly), Nights: b.Nights, Rooms: b.Rooms,
 		Adults: b.Adults, Children: b.Children, GuestName: b.GuestName, GuestPhone: b.GuestPhone, GuestEmail: b.GuestEmail,
-		SpecialRequest: b.SpecialRequest, NightlyBreakdown: nights(b), Subtotal: b.Subtotal, TotalAmount: b.TotalAmount,
+		SpecialRequest: b.SpecialRequest, NightlyBreakdown: nights(b), Subtotal: b.Subtotal, TotalAmount: b.TotalAmount, OriginalAmount: b.OriginalAmount, DiscountAmount: b.DiscountAmount, CouponHint: b.CouponHint,
 		Currency: b.Currency, Status: b.Status, PaymentStatus: b.PaymentStatus, StatusReason: b.StatusReason,
 		AcceptedAt:    tsp(b.AcceptedAt),
 		HoldExpiresAt: tsp(b.HoldExpiresAt), PaidAt: tsp(b.PaidAt), CheckedInAt: tsp(b.CheckedInAt),
 		CompletedAt: tsp(b.CompletedAt), CancelledAt: tsp(b.CancelledAt), CreatedAt: ts(b.CreatedAt), HasReview: b.HasReview}
+	r.AdminVerification = adminVerification(b, viewer)
 	if b.Status != domain.BookingPendingPayment && b.Status != domain.BookingRequested {
 		r.HoldExpiresAt = nil
 	}

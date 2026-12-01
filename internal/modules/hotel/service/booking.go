@@ -69,6 +69,11 @@ func (s *Service) Create(ctx context.Context, userID uuid.UUID, req dto.CreateBo
 		b.RoomName, b.NightlyBreakdown = room.Name, jsonb.From(list)
 		b.Subtotal = perRoom * req.Rooms
 		b.TotalAmount = b.Subtotal
+		if !h.CommissionCustom {
+			if rate, ok := s.platformRate(ctx); ok {
+				b.CommissionPercent, b.CommissionRateID = rate.Percent, &rate.ID
+			}
+		}
 		b.CommissionAmount, b.HotelAmount = split(b.TotalAmount, b.CommissionPercent)
 		// The rooms stay reserved while the hotel decides.
 		hold := time.Now().UTC().Add(domain.RequestHours * time.Hour)
@@ -162,16 +167,8 @@ func (s *Service) HotelDecide(ctx context.Context, ownerID, bookingID uuid.UUID,
 			return r.UpdateBooking(ctx, b.ID, map[string]any{"status": domain.BookingRejected, "hold_expires_at": nil,
 				"status_reason": strOr(trim(reason), "the hotel could not accept this request")})
 		}
-		// The guest gets PayHours to pay, but never past the start of the check-in day.
-		deadline := now.Add(domain.PayHours * time.Hour)
-		if ci := b.CheckIn.Add(-6 * time.Hour); ci.After(now) && ci.Before(deadline) { // check-in day 00:00 in Dhaka
-			deadline = ci
-		}
-		if !deadline.After(now.Add(domain.HoldMinutes * time.Minute)) {
-			deadline = now.Add(domain.HoldMinutes * time.Minute * 4)
-		}
 		return r.UpdateBooking(ctx, b.ID, map[string]any{"status": domain.BookingPendingPayment, "accepted_at": now,
-			"hold_expires_at": deadline, "status_reason": trim(reason)})
+			"hold_expires_at": payDeadline(b, now), "status_reason": trim(reason)})
 	})
 	if err != nil {
 		return nil, err

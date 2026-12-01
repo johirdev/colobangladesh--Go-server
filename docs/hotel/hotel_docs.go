@@ -39,6 +39,12 @@ const docTemplatehotel = `{
                     },
                     {
                         "type": "string",
+                        "description": "admin only: one traveller's stays",
+                        "name": "guest_id",
+                        "in": "query"
+                    },
+                    {
+                        "type": "string",
                         "description": "admin only",
                         "name": "hotel_id",
                         "in": "query"
@@ -179,6 +185,65 @@ const docTemplatehotel = `{
                         "required": true,
                         "schema": {
                             "$ref": "#/definitions/dto.AdminCancelRequest"
+                        }
+                    }
+                ],
+                "responses": {
+                    "200": {
+                        "description": "OK",
+                        "schema": {
+                            "allOf": [
+                                {
+                                    "$ref": "#/definitions/response.Body"
+                                },
+                                {
+                                    "type": "object",
+                                    "properties": {
+                                        "data": {
+                                            "$ref": "#/definitions/dto.BookingResponse"
+                                        }
+                                    }
+                                }
+                            ]
+                        }
+                    }
+                }
+            }
+        },
+        "/admin/hotel-bookings/{id}/verify": {
+            "post": {
+                "security": [
+                    {
+                        "BearerAuth": []
+                    }
+                ],
+                "description": "\"confirmed\" marks the stay \"Verified by CholoBangladesh\" (and accepts an unanswered request on the\nhotel's behalf); \"issue\" is only logged. Every call goes to the staff activity log.",
+                "consumes": [
+                    "application/json"
+                ],
+                "produces": [
+                    "application/json"
+                ],
+                "tags": [
+                    "H9. Admin · Hotel bookings \u0026 money"
+                ],
+                "summary": "Record a phone call to the hotel about a stay (confirmed / issue)",
+                "parameters": [
+                    {
+                        "type": "string",
+                        "format": "uuid",
+                        "description": "Booking ID",
+                        "name": "id",
+                        "in": "path",
+                        "required": true
+                    },
+                    {
+                        "description": "Call outcome",
+                        "name": "body",
+                        "in": "body",
+                        "required": true,
+                        "schema": {
+                            "$ref": "#/definitions/dto.AdminVerifyRequest"
                         }
                     }
                 ],
@@ -1291,6 +1356,12 @@ const docTemplatehotel = `{
                     },
                     {
                         "type": "string",
+                        "description": "admin only: one traveller's stays",
+                        "name": "guest_id",
+                        "in": "query"
+                    },
+                    {
+                        "type": "string",
                         "description": "admin only",
                         "name": "hotel_id",
                         "in": "query"
@@ -1810,6 +1881,12 @@ const docTemplatehotel = `{
                     {
                         "type": "string",
                         "name": "from",
+                        "in": "query"
+                    },
+                    {
+                        "type": "string",
+                        "description": "admin only: one traveller's stays",
+                        "name": "guest_id",
                         "in": "query"
                     },
                     {
@@ -3578,6 +3655,10 @@ const docTemplatehotel = `{
                     "type": "string",
                     "example": "12:00"
                 },
+                "commission_custom": {
+                    "description": "own negotiated rate (else the platform rate)",
+                    "type": "boolean"
+                },
                 "commission_percent": {
                     "type": "number",
                     "example": 10
@@ -3743,6 +3824,62 @@ const docTemplatehotel = `{
                 }
             }
         },
+        "dto.AdminVerification": {
+            "type": "object",
+            "properties": {
+                "by_id": {
+                    "description": "admin only",
+                    "type": "string"
+                },
+                "by_name": {
+                    "description": "the admin (first name only for guests)",
+                    "type": "string"
+                },
+                "contact_name": {
+                    "description": "who answered at the hotel (hotel + admin)",
+                    "type": "string"
+                },
+                "note": {
+                    "description": "hotel + admin",
+                    "type": "string"
+                },
+                "verified_at": {
+                    "type": "string"
+                }
+            }
+        },
+        "dto.AdminVerifyRequest": {
+            "type": "object",
+            "required": [
+                "note",
+                "outcome"
+            ],
+            "properties": {
+                "contact_name": {
+                    "type": "string",
+                    "maxLength": 100,
+                    "example": "Rahim (front desk)"
+                },
+                "note": {
+                    "type": "string",
+                    "maxLength": 500,
+                    "minLength": 3,
+                    "example": "Called the front desk, room 204 is held for the guest"
+                },
+                "outcome": {
+                    "type": "string",
+                    "enum": [
+                        "confirmed",
+                        "issue"
+                    ],
+                    "example": "confirmed"
+                },
+                "tour_booking_id": {
+                    "description": "the guide booking this check was made for",
+                    "type": "string"
+                }
+            }
+        },
         "dto.AuthResponse": {
             "type": "object",
             "properties": {
@@ -3878,6 +4015,14 @@ const docTemplatehotel = `{
                     "description": "when the hotel confirmed the request",
                     "type": "string"
                 },
+                "admin_verification": {
+                    "description": "Set once a CholoBangladesh admin phoned the hotel and confirmed the stay (\"Verified by CholoBangladesh\").",
+                    "allOf": [
+                        {
+                            "$ref": "#/definitions/dto.AdminVerification"
+                        }
+                    ]
+                },
                 "adults": {
                     "type": "integer",
                     "example": 2
@@ -3940,12 +4085,20 @@ const docTemplatehotel = `{
                 "completed_at": {
                     "type": "string"
                 },
+                "coupon_hint": {
+                    "type": "string",
+                    "example": "COX•••25"
+                },
                 "created_at": {
                     "type": "string"
                 },
                 "currency": {
                     "type": "string",
                     "example": "BDT"
+                },
+                "discount_amount": {
+                    "type": "integer",
+                    "example": 1500
                 },
                 "guest": {
                     "description": "hotel + admin",
@@ -3992,6 +4145,11 @@ const docTemplatehotel = `{
                 "nights": {
                     "type": "integer",
                     "example": 3
+                },
+                "original_amount": {
+                    "description": "before the coupon",
+                    "type": "integer",
+                    "example": 28000
                 },
                 "paid_at": {
                     "type": "string"
@@ -4111,6 +4269,10 @@ const docTemplatehotel = `{
                     "maximum": 50,
                     "minimum": 0,
                     "example": 10
+                },
+                "use_default": {
+                    "description": "UseDefault = drop the hotel's own rate and follow the platform hotel rate again (percent is ignored).",
+                    "type": "boolean"
                 }
             }
         },
@@ -4944,6 +5106,10 @@ const docTemplatehotel = `{
                 "check_out_time": {
                     "type": "string",
                     "example": "12:00"
+                },
+                "commission_custom": {
+                    "description": "own negotiated rate (else the platform rate)",
+                    "type": "boolean"
                 },
                 "commission_percent": {
                     "type": "number",
