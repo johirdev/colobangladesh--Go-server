@@ -216,3 +216,31 @@ func (h *Handler) AdminSetUserRole(c *gin.Context) {
 	}
 	response.OK(c, http.StatusOK, "role updated, the user must log in again", res)
 }
+
+// AdminUserOverview godoc
+//
+//	@Summary		A user at a glance (admin)
+//	@Description	Everything about one account for the admin user page: tour bookings as traveller and as
+//	@Description	guide (counts by status, money spent / earned, commission), hotel stays, coupons, reviews
+//	@Description	written / received, gigs, wallet + withdrawals, owned hotel, chats, reports filed / against,
+//	@Description	active devices (user agent, IP, last used) and the latest account events (audit log).
+//	@Description	Read-only. Session tokens, identity documents and payout account numbers are never included.
+//	@Tags			8. Admin
+//	@Produce		json
+//	@Security		BearerAuth
+//	@Param			id	path		string	true	"User ID"	format(uuid)
+//	@Success		200	{object}	response.Body{data=dto.AdminUserOverview}
+//	@Failure		404	{object}	response.ErrorResponse	"USER_NOT_FOUND"
+//	@Router			/admin/users/{id}/overview [get]
+func (h *Handler) AdminUserOverview(c *gin.Context) {
+	id, ok := uuidParam(c, "id")
+	if !ok {
+		return
+	}
+	res, err := h.svc.AdminUserOverview(c.Request.Context(), id)
+	if err != nil {
+		response.Fail(c, err)
+		return
+	}
+	response.OK(c, http.StatusOK, "", res)
+}

@@ -54,6 +54,12 @@ const (
 	EvDMEdited       = "dm:edited"       // a direct message's text was edited (full message)
 	EvDMReaction     = "dm:reaction"     // a direct message's reactions changed
 	EvPresence       = "presence"        // a chat contact came online / went offline
+	EvGroupNew       = "group:new"       // a new group message (full message; sender_id tells "mine")
+	EvGroupMessage   = "group:message"   // a group message changed: edited / unsent / pinned / unpinned
+	EvGroupUpdated   = "group:updated"   // group name / photo / members / roles changed (refetch)
+	EvGroupRemoved   = "group:removed"   // you left, were removed, or the group was deleted
+	EvGroupReaction  = "group:reaction"  // a group message's reactions changed (full list)
+	EvGroupTyping    = "group:typing"    // someone in the group is typing (live only)
 )
 
 // UserRoom / RoleRoom name the rooms every socket joins.

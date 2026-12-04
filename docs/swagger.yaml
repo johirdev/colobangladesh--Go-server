@@ -328,6 +328,39 @@ definitions:
     required:
     - status
     type: object
+  dto.AdminUserOverview:
+    properties:
+      events:
+        items:
+          $ref: '#/definitions/dto.OverviewEvent'
+        type: array
+      hotel_bookings:
+        items:
+          $ref: '#/definitions/dto.OverviewHotelBooking'
+        type: array
+      reports_against:
+        items:
+          $ref: '#/definitions/dto.OverviewReport'
+        type: array
+      reviews:
+        items:
+          $ref: '#/definitions/dto.OverviewReview'
+        type: array
+      sessions:
+        items:
+          $ref: '#/definitions/dto.OverviewSession'
+        type: array
+      stats:
+        $ref: '#/definitions/dto.OverviewStats'
+      tour_bookings:
+        items:
+          $ref: '#/definitions/dto.OverviewBooking'
+        type: array
+      withdrawals:
+        items:
+          $ref: '#/definitions/dto.OverviewWithdrawal'
+        type: array
+    type: object
   dto.AdminUserPage:
     properties:
       items:
@@ -926,7 +959,7 @@ definitions:
   dto.Conversation:
     properties:
       as:
-        description: My side of the conversation.
+        description: My role in the conversation (both sides share it in a peer chat).
         enum:
         - traveller
         - guide
@@ -948,6 +981,14 @@ definitions:
         type: string
       id:
         example: 0193a0c4-9f7e-7c2a-a1d3-5f2b9c8e4d11
+        type: string
+      kind:
+        description: 'Peer chat kind: "user" (traveller ↔ traveller) or "guide" (guide
+          ↔ guide).'
+        enum:
+        - user
+        - guide
+        example: user
         type: string
       last_message:
         $ref: '#/definitions/dto.LastMessage'
@@ -985,6 +1026,8 @@ definitions:
         minimum: 1
         type: integer
       note:
+        description: 'Note: plain text only (HTML / script markup is rejected with
+          rule "safe_text").'
         example: Two kids in the group, we are vegetarian.
         maxLength: 1000
         type: string
@@ -1857,6 +1900,312 @@ definitions:
       updated_at:
         type: string
     type: object
+  dto.Group:
+    properties:
+      created_at:
+        type: string
+      id:
+        type: string
+      kind:
+        enum:
+        - user
+        - guide
+        example: user
+        type: string
+      last_message:
+        $ref: '#/definitions/dto.GroupLastMessage'
+      member_count:
+        example: 10
+        type: integer
+      muted:
+        type: boolean
+      my_role:
+        enum:
+        - owner
+        - admin
+        - member
+        example: admin
+        type: string
+      name:
+        example: Sajek trip — Dec 2026
+        type: string
+      photo_url:
+        type: string
+      unread:
+        example: 3
+        type: integer
+    type: object
+  dto.GroupAddMembersRequest:
+    properties:
+      user_ids:
+        items:
+          type: string
+        maxItems: 50
+        minItems: 1
+        type: array
+    required:
+    - user_ids
+    type: object
+  dto.GroupCreateRequest:
+    properties:
+      member_ids:
+        example:
+        - 01a21327-c3d7-7c01-b22a-c3a8758945b0
+        items:
+          type: string
+        maxItems: 199
+        type: array
+      name:
+        example: Sajek trip — Dec 2026
+        maxLength: 80
+        minLength: 1
+        type: string
+    required:
+    - name
+    type: object
+  dto.GroupDetail:
+    properties:
+      created_at:
+        type: string
+      id:
+        type: string
+      kind:
+        enum:
+        - user
+        - guide
+        example: user
+        type: string
+      last_message:
+        $ref: '#/definitions/dto.GroupLastMessage'
+      member_count:
+        example: 10
+        type: integer
+      members:
+        items:
+          $ref: '#/definitions/dto.GroupMember'
+        type: array
+      muted:
+        type: boolean
+      my_role:
+        enum:
+        - owner
+        - admin
+        - member
+        example: admin
+        type: string
+      name:
+        example: Sajek trip — Dec 2026
+        type: string
+      photo_url:
+        type: string
+      unread:
+        example: 3
+        type: integer
+    type: object
+  dto.GroupEditRequest:
+    properties:
+      body:
+        maxLength: 2000
+        minLength: 1
+        type: string
+    required:
+    - body
+    type: object
+  dto.GroupLastMessage:
+    properties:
+      body:
+        type: string
+      created_at:
+        type: string
+      kind:
+        enum:
+        - text
+        - system
+        type: string
+      mine:
+        type: boolean
+      sender_name:
+        type: string
+    type: object
+  dto.GroupMember:
+    properties:
+      avatar_url:
+        type: string
+      full_name:
+        example: Rasel Khan
+        type: string
+      id:
+        type: string
+      joined_at:
+        type: string
+      last_read_at:
+        description: When they last read the group (drives "Seen by" on the latest
+          messages).
+        type: string
+      last_seen_at:
+        type: string
+      online:
+        example: true
+        type: boolean
+      role:
+        enum:
+        - owner
+        - admin
+        - member
+        example: member
+        type: string
+      username:
+        example: raselkhan
+        type: string
+    type: object
+  dto.GroupMessage:
+    properties:
+      body:
+        type: string
+      client_id:
+        description: Only echoed to the sender (matches the optimistic bubble).
+        type: string
+      created_at:
+        type: string
+      deleted:
+        description: 'unsent: body is empty'
+        type: boolean
+      edited_at:
+        type: string
+      group_id:
+        type: string
+      id:
+        type: string
+      kind:
+        enum:
+        - text
+        - system
+        type: string
+      pinned_at:
+        type: string
+      pinned_by:
+        type: string
+      reactions:
+        description: Emoji reactions, oldest first (one per member).
+        items:
+          $ref: '#/definitions/dto.GroupReaction'
+        type: array
+      sender:
+        $ref: '#/definitions/dto.GroupPerson'
+      sender_id:
+        type: string
+    type: object
+  dto.GroupMuteRequest:
+    properties:
+      muted:
+        example: true
+        type: boolean
+    type: object
+  dto.GroupPage:
+    properties:
+      items:
+        items:
+          $ref: '#/definitions/dto.Group'
+        type: array
+      meta:
+        $ref: '#/definitions/response.PageMeta'
+    type: object
+  dto.GroupPerson:
+    properties:
+      avatar_url:
+        type: string
+      full_name:
+        example: Rasel Khan
+        type: string
+      id:
+        type: string
+      last_seen_at:
+        type: string
+      online:
+        example: true
+        type: boolean
+      username:
+        example: raselkhan
+        type: string
+    type: object
+  dto.GroupReactRequest:
+    properties:
+      emoji:
+        example: "\U0001F44D"
+        maxLength: 16
+        type: string
+    required:
+    - emoji
+    type: object
+  dto.GroupReaction:
+    properties:
+      emoji:
+        example: ❤️
+        type: string
+      full_name:
+        example: Karim Uddin
+        type: string
+      user_id:
+        type: string
+    type: object
+  dto.GroupReactionUpdate:
+    properties:
+      group_id:
+        type: string
+      message_id:
+        type: string
+      reactions:
+        items:
+          $ref: '#/definitions/dto.GroupReaction'
+        type: array
+    type: object
+  dto.GroupRoleRequest:
+    properties:
+      role:
+        enum:
+        - admin
+        - member
+        example: admin
+        type: string
+    required:
+    - role
+    type: object
+  dto.GroupSendRequest:
+    properties:
+      body:
+        example: Bus tickets are booked for Friday 10 pm!
+        maxLength: 2000
+        minLength: 1
+        type: string
+      client_id:
+        description: 'Idempotency key generated by the client: re-sending the same
+          key returns the stored message.'
+        example: 5b1c6c2e-8a0e-4b8e-9c55-0b7d3f1a2c44
+        type: string
+    required:
+    - body
+    type: object
+  dto.GroupUnread:
+    properties:
+      groups:
+        additionalProperties:
+          format: int64
+          type: integer
+        type: object
+      total:
+        example: 7
+        type: integer
+    type: object
+  dto.GroupUpdateRequest:
+    properties:
+      name:
+        example: Sajek trip — final plan
+        maxLength: 80
+        minLength: 1
+        type: string
+    required:
+    - name
+    type: object
   dto.GuideOptionsResponse:
     properties:
       currency:
@@ -2030,6 +2379,47 @@ definitions:
           when there is no data yet.'
         example: 100
         type: integer
+    type: object
+  dto.Highlight:
+    properties:
+      author:
+        $ref: '#/definitions/dto.Author'
+      comment:
+        type: string
+      created_at:
+        type: string
+      id:
+        type: string
+      item_id:
+        type: string
+      item_title:
+        example: Full-day Sundarbans boat safari
+        type: string
+      kind:
+        example: guide
+        type: string
+      photo:
+        type: string
+      place:
+        example: Sundarbans
+        type: string
+      rating:
+        example: 4.5
+        type: number
+      subject:
+        properties:
+          id:
+            type: string
+          image:
+            type: string
+          name:
+            example: Rahim Uddin
+            type: string
+          slug:
+            type: string
+        type: object
+      title:
+        type: string
     type: object
   dto.IdentifierOTPRequest:
     properties:
@@ -2413,6 +2803,227 @@ definitions:
           type: string
         type: array
     type: object
+  dto.OverviewBooking:
+    properties:
+      as:
+        description: traveller | guide
+        type: string
+      code:
+        type: string
+      created_at:
+        type: string
+      currency:
+        type: string
+      gig_title:
+        type: string
+      id:
+        type: string
+      other_id:
+        type: string
+      other_name:
+        type: string
+      payment_status:
+        type: string
+      status:
+        type: string
+      total_amount:
+        type: integer
+      tour_date:
+        type: string
+    type: object
+  dto.OverviewEvent:
+    properties:
+      actor_id:
+        type: string
+      actor_name:
+        type: string
+      created_at:
+        type: string
+      event:
+        type: string
+      ip:
+        type: string
+      user_agent:
+        type: string
+    type: object
+  dto.OverviewHotelBooking:
+    properties:
+      check_in:
+        type: string
+      check_out:
+        type: string
+      code:
+        type: string
+      created_at:
+        type: string
+      currency:
+        type: string
+      hotel_name:
+        type: string
+      id:
+        type: string
+      payment_status:
+        type: string
+      room_name:
+        type: string
+      status:
+        type: string
+      total_amount:
+        type: integer
+    type: object
+  dto.OverviewReport:
+    properties:
+      created_at:
+        type: string
+      id:
+        type: string
+      note:
+        type: string
+      reason:
+        type: string
+      reporter_id:
+        type: string
+      reporter_name:
+        type: string
+      status:
+        type: string
+    type: object
+  dto.OverviewReview:
+    properties:
+      comment:
+        type: string
+      created_at:
+        type: string
+      id:
+        type: string
+      kind:
+        type: string
+      rating:
+        type: number
+      target:
+        type: string
+      visible:
+        type: boolean
+    type: object
+  dto.OverviewSession:
+    properties:
+      created_at:
+        type: string
+      expires_at:
+        type: string
+      id:
+        type: string
+      ip:
+        type: string
+      last_used_at:
+        type: string
+      user_agent:
+        type: string
+    type: object
+  dto.OverviewStats:
+    properties:
+      active_sessions:
+        type: integer
+      chats:
+        description: messages & safety
+        type: integer
+      commission_paid:
+        description: platform commission on those
+        type: integer
+      coupons_saved:
+        type: integer
+      coupons_used:
+        type: integer
+      gigs_active:
+        type: integer
+      gigs_total:
+        type: integer
+      guide_earned:
+        description: guide share of paid tours
+        type: integer
+      hotel_id:
+        description: as a hotel owner
+        type: string
+      hotel_name:
+        type: string
+      hotel_slug:
+        type: string
+      rating_avg:
+        type: number
+      reports_against:
+        type: integer
+      reports_filed:
+        type: integer
+      reviews_received:
+        type: integer
+      reviews_written:
+        description: tour + hotel reviews
+        type: integer
+      stays_active:
+        description: pending / confirmed / checked in
+        type: integer
+      stays_cancelled:
+        description: cancelled / rejected / expired
+        type: integer
+      stays_completed:
+        type: integer
+      stays_spent:
+        type: integer
+      stays_total:
+        description: as a traveller — hotel bookings
+        type: integer
+      tours_accepted:
+        type: integer
+      tours_cancelled:
+        type: integer
+      tours_completed:
+        type: integer
+      tours_pending:
+        type: integer
+      tours_total:
+        description: as a guide
+        type: integer
+      trips_accepted:
+        type: integer
+      trips_cancelled:
+        description: cancelled + rejected
+        type: integer
+      trips_completed:
+        type: integer
+      trips_paid:
+        type: integer
+      trips_pending:
+        type: integer
+      trips_spent:
+        type: integer
+      trips_total:
+        description: as a traveller — tour bookings
+        type: integer
+      unread_notifications:
+        type: integer
+      wallet_balance:
+        description: nil = no wallet
+        type: integer
+      withdrawals_pending:
+        type: integer
+      withdrawn:
+        type: integer
+    type: object
+  dto.OverviewWithdrawal:
+    properties:
+      amount:
+        type: integer
+      code:
+        type: string
+      id:
+        type: string
+      method:
+        type: string
+      requested_at:
+        type: string
+      status:
+        type: string
+    type: object
   dto.PageMeta:
     properties:
       limit:
@@ -2637,6 +3248,16 @@ definitions:
         type: string
       last_seen_at:
         type: string
+      matched_by:
+        description: 'How this person was found: phone | email | username | name (the
+          phone / e-mail is never returned).'
+        enum:
+        - phone
+        - email
+        - username
+        - name
+        example: username
+        type: string
       online:
         example: true
         type: boolean
@@ -2746,6 +3367,9 @@ definitions:
     type: object
   dto.ProfileResponse:
     properties:
+      address:
+        example: House 12, Road 5, Gulshan-2, Dhaka, Bangladesh
+        type: string
       avatar_url:
         example: https://res.cloudinary.com/demo/image/upload/v1/avatar.jpg
         type: string
@@ -3819,6 +4443,13 @@ definitions:
     type: object
   dto.UpdateProfileRequest:
     properties:
+      address:
+        description: 'Address: one line, e.g. "House 12, Road 5, Gulshan-2, Dhaka,
+          Bangladesh". "" clears it.'
+        example: House 12, Road 5, Gulshan-2, Dhaka, Bangladesh
+        maxLength: 200
+        minLength: 5
+        type: string
       bio:
         example: Backpacker who loves rivers and street food.
         maxLength: 500
@@ -7399,6 +8030,42 @@ paths:
       summary: Get a user
       tags:
       - 8. Admin
+  /admin/users/{id}/overview:
+    get:
+      description: |-
+        Everything about one account for the admin user page: tour bookings as traveller and as
+        guide (counts by status, money spent / earned, commission), hotel stays, coupons, reviews
+        written / received, gigs, wallet + withdrawals, owned hotel, chats, reports filed / against,
+        active devices (user agent, IP, last used) and the latest account events (audit log).
+        Read-only. Session tokens, identity documents and payout account numbers are never included.
+      parameters:
+      - description: User ID
+        format: uuid
+        in: path
+        name: id
+        required: true
+        type: string
+      produces:
+      - application/json
+      responses:
+        "200":
+          description: OK
+          schema:
+            allOf:
+            - $ref: '#/definitions/response.Body'
+            - properties:
+                data:
+                  $ref: '#/definitions/dto.AdminUserOverview'
+              type: object
+        "404":
+          description: USER_NOT_FOUND
+          schema:
+            $ref: '#/definitions/response.ErrorResponse'
+      security:
+      - BearerAuth: []
+      summary: A user at a glance (admin)
+      tags:
+      - 8. Admin
   /admin/users/{id}/role:
     patch:
       consumes:
@@ -8938,10 +9605,11 @@ paths:
       consumes:
       - application/json
       description: |-
-        A traveller writes to a guide (from the guide's profile or the people search), or a guide
-        writes to a traveller found by @username. Pass the person in `to` (`guide_id` still works
-        for travellers). Creates the conversation the first time, then reuses it. Whoever starts can
-        send 5 messages until the other side replies. Both sides receive `dm:new` over Socket.IO.
+        Peer chats only: a traveller writes to another traveller, a guide to another guide. A traveller
+        and a guide talk ONLY in the booking chat (`/bookings/{id}/messages`), which opens once the booking
+        is paid — trying to start one here returns 403 CANNOT_MESSAGE. Pass the person in `to`.
+        Creates the conversation the first time (race-safe), then reuses it. Whoever starts can send
+        5 messages until the other side replies. Both sides receive `dm:new` over Socket.IO.
       parameters:
       - description: Guide + first message
         in: body
@@ -8961,8 +9629,12 @@ paths:
                 data:
                   $ref: '#/definitions/dto.StartResponse'
               type: object
+        "403":
+          description: CANNOT_MESSAGE (traveller ↔ guide, or admin)
+          schema:
+            $ref: '#/definitions/response.ErrorResponse'
         "404":
-          description: GUIDE_NOT_FOUND
+          description: USER_NOT_FOUND
           schema:
             $ref: '#/definitions/response.ErrorResponse'
         "422":
@@ -8971,7 +9643,7 @@ paths:
             $ref: '#/definitions/response.ErrorResponse'
       security:
       - BearerAuth: []
-      summary: Start a chat ("Contact me" / message by @username)
+      summary: Start a peer chat (message by @username)
       tags:
       - 20. Messages
   /conversations/{id}:
@@ -9076,9 +9748,8 @@ paths:
     post:
       consumes:
       - application/json
-      description: |-
-        Text (`body`), or — guide only — a gig card (`gig_id`, own active gig) with an optional note.
-        The traveller sees the card with a "Book this tour" link.
+      description: Plain text (`body`, no HTML / script markup). Tour cards (`gig_id`)
+        are not allowed in peer chats.
       parameters:
       - description: Conversation ID
         format: uuid
@@ -9439,12 +10110,27 @@ paths:
   /conversations/people:
     get:
       description: |-
-        Travellers find guides (by @username or name); guides find travellers (by @username only —
-        at least 2 characters). Exact username first. `conversation_id` is set when you already chat.
+        Travellers find travellers (by @username, exact BD mobile number or exact e-mail); guides find guides (also
+        by name). Usernames need at least 2 characters; phone / e-mail lookups are capped at 30 per hour.
+        Exact username first. The phone / e-mail is never returned. `conversation_id` is set when you already chat.
       parameters:
-      - example: '@johir'
+      - description: 'What q is. Omit (or "auto") to let the server detect it: phone
+          → e-mail → username → name.'
+        enum:
+        - auto
+        - phone
+        - email
+        - username
+        - name
+        example: auto
         in: query
-        maxLength: 40
+        name: by
+        type: string
+      - description: '@username, a full BD mobile number, a full e-mail address, or
+          (guides only) a guide''s name.'
+        example: '@johir'
+        in: query
+        maxLength: 120
         name: q
         required: true
         type: string
@@ -9464,7 +10150,7 @@ paths:
               type: object
       security:
       - BearerAuth: []
-      summary: Find someone to message (by @username)
+      summary: Find someone to message (@username, phone or e-mail)
       tags:
       - 20. Messages
   /conversations/unread:
@@ -9488,8 +10174,8 @@ paths:
       - 20. Messages
   /conversations/with/{guideId}:
     get:
-      description: '`data` is null when the traveller has not written to this guide
-        yet.'
+      description: '`data` is null when the two have no peer chat yet (path name kept
+        for compatibility).'
       parameters:
       - description: Guide (user) ID
         format: uuid
@@ -9511,7 +10197,7 @@ paths:
               type: object
       security:
       - BearerAuth: []
-      summary: My conversation with a guide
+      summary: My peer conversation with someone
       tags:
       - 20. Messages
   /coupons/apply:
@@ -10255,6 +10941,788 @@ paths:
       summary: My gig slot quota
       tags:
       - 13. Guide · My gigs
+  /groups:
+    get:
+      description: Most recent activity first, with my unread count (capped at 100)
+        and the last message. `?q=` searches names.
+      produces:
+      - application/json
+      responses:
+        "200":
+          description: OK
+          schema:
+            allOf:
+            - $ref: '#/definitions/response.Body'
+            - properties:
+                data:
+                  $ref: '#/definitions/dto.GroupPage'
+              type: object
+      security:
+      - BearerAuth: []
+      summary: My groups
+      tags:
+      - 21. Group chats
+    post:
+      consumes:
+      - application/json
+      description: |-
+        Travellers create traveller groups, guides create guide groups (find people first with
+        `GET /conversations/people?q=` — phone, e-mail or @username). You become the owner. Up to 199 others
+        (200 members); people of another role, suspended or unknown are skipped. Upload the photo afterwards
+        with `PUT /groups/{id}/photo`. Every member receives `group:updated`.
+      parameters:
+      - description: Name + members
+        in: body
+        name: body
+        required: true
+        schema:
+          $ref: '#/definitions/dto.GroupCreateRequest'
+      produces:
+      - application/json
+      responses:
+        "201":
+          description: Created
+          schema:
+            allOf:
+            - $ref: '#/definitions/response.Body'
+            - properties:
+                data:
+                  $ref: '#/definitions/dto.GroupDetail'
+              type: object
+        "403":
+          description: CANNOT_CREATE_GROUP (admins)
+          schema:
+            $ref: '#/definitions/response.ErrorResponse'
+        "422":
+          description: INVALID_GROUP_NAME | GROUP_FULL
+          schema:
+            $ref: '#/definitions/response.ErrorResponse'
+      security:
+      - BearerAuth: []
+      summary: Create a group
+      tags:
+      - 21. Group chats
+  /groups/{id}:
+    delete:
+      description: Removes the group and its history for everyone; members receive
+        `group:removed`.
+      parameters:
+      - description: Group ID
+        format: uuid
+        in: path
+        name: id
+        required: true
+        type: string
+      produces:
+      - application/json
+      responses:
+        "200":
+          description: OK
+          schema:
+            $ref: '#/definitions/response.Body'
+        "403":
+          description: GROUP_OWNER_ONLY
+          schema:
+            $ref: '#/definitions/response.ErrorResponse'
+      security:
+      - BearerAuth: []
+      summary: Delete the group (owner)
+      tags:
+      - 21. Group chats
+    get:
+      description: Members carry role, online status and `last_read_at` ("seen by").
+        Non-members get 404.
+      parameters:
+      - description: Group ID
+        format: uuid
+        in: path
+        name: id
+        required: true
+        type: string
+      produces:
+      - application/json
+      responses:
+        "200":
+          description: OK
+          schema:
+            allOf:
+            - $ref: '#/definitions/response.Body'
+            - properties:
+                data:
+                  $ref: '#/definitions/dto.GroupDetail'
+              type: object
+        "404":
+          description: GROUP_NOT_FOUND
+          schema:
+            $ref: '#/definitions/response.ErrorResponse'
+      security:
+      - BearerAuth: []
+      summary: A group with its members
+      tags:
+      - 21. Group chats
+    patch:
+      consumes:
+      - application/json
+      parameters:
+      - description: Group ID
+        format: uuid
+        in: path
+        name: id
+        required: true
+        type: string
+      - description: New name
+        in: body
+        name: body
+        required: true
+        schema:
+          $ref: '#/definitions/dto.GroupUpdateRequest'
+      produces:
+      - application/json
+      responses:
+        "200":
+          description: OK
+          schema:
+            allOf:
+            - $ref: '#/definitions/response.Body'
+            - properties:
+                data:
+                  $ref: '#/definitions/dto.GroupDetail'
+              type: object
+        "403":
+          description: GROUP_ADMIN_ONLY
+          schema:
+            $ref: '#/definitions/response.ErrorResponse'
+      security:
+      - BearerAuth: []
+      summary: Rename the group (admins)
+      tags:
+      - 21. Group chats
+  /groups/{id}/leave:
+    post:
+      description: If the owner leaves, the longest-standing admin (else member) becomes
+        owner. The last one out deletes it.
+      parameters:
+      - description: Group ID
+        format: uuid
+        in: path
+        name: id
+        required: true
+        type: string
+      produces:
+      - application/json
+      responses:
+        "200":
+          description: OK
+          schema:
+            $ref: '#/definitions/response.Body'
+      security:
+      - BearerAuth: []
+      summary: Leave the group
+      tags:
+      - 21. Group chats
+  /groups/{id}/members:
+    post:
+      consumes:
+      - application/json
+      description: Up to 50 per request, 200 members in all. Same role as the group
+        only; existing members are skipped.
+      parameters:
+      - description: Group ID
+        format: uuid
+        in: path
+        name: id
+        required: true
+        type: string
+      - description: People
+        in: body
+        name: body
+        required: true
+        schema:
+          $ref: '#/definitions/dto.GroupAddMembersRequest'
+      produces:
+      - application/json
+      responses:
+        "200":
+          description: OK
+          schema:
+            allOf:
+            - $ref: '#/definitions/response.Body'
+            - properties:
+                data:
+                  $ref: '#/definitions/dto.GroupDetail'
+              type: object
+        "422":
+          description: GROUP_FULL | NO_VALID_PEOPLE
+          schema:
+            $ref: '#/definitions/response.ErrorResponse'
+      security:
+      - BearerAuth: []
+      summary: Add members (admins)
+      tags:
+      - 21. Group chats
+  /groups/{id}/members/{userId}:
+    delete:
+      description: Only the owner removes an admin; the owner can't be removed. Use
+        /leave for yourself.
+      parameters:
+      - description: Group ID
+        format: uuid
+        in: path
+        name: id
+        required: true
+        type: string
+      - description: Member user ID
+        format: uuid
+        in: path
+        name: userId
+        required: true
+        type: string
+      produces:
+      - application/json
+      responses:
+        "200":
+          description: OK
+          schema:
+            allOf:
+            - $ref: '#/definitions/response.Body'
+            - properties:
+                data:
+                  $ref: '#/definitions/dto.GroupDetail'
+              type: object
+        "403":
+          description: GROUP_ADMIN_ONLY | OWNER_PROTECTED | ADMIN_PROTECTED
+          schema:
+            $ref: '#/definitions/response.ErrorResponse'
+      security:
+      - BearerAuth: []
+      summary: Remove a member (admins)
+      tags:
+      - 21. Group chats
+    patch:
+      consumes:
+      - application/json
+      description: Admins promote members; only the owner demotes an admin.
+      parameters:
+      - description: Group ID
+        format: uuid
+        in: path
+        name: id
+        required: true
+        type: string
+      - description: Member user ID
+        format: uuid
+        in: path
+        name: userId
+        required: true
+        type: string
+      - description: Role
+        in: body
+        name: body
+        required: true
+        schema:
+          $ref: '#/definitions/dto.GroupRoleRequest'
+      produces:
+      - application/json
+      responses:
+        "200":
+          description: OK
+          schema:
+            allOf:
+            - $ref: '#/definitions/response.Body'
+            - properties:
+                data:
+                  $ref: '#/definitions/dto.GroupDetail'
+              type: object
+      security:
+      - BearerAuth: []
+      summary: Make admin / remove admin
+      tags:
+      - 21. Group chats
+  /groups/{id}/messages:
+    get:
+      description: Oldest → newest. Without `before` it is the newest page and marks
+        the group read.
+      parameters:
+      - description: Group ID
+        format: uuid
+        in: path
+        name: id
+        required: true
+        type: string
+      - example: "2026-12-03T10:00:00Z"
+        in: query
+        maxLength: 40
+        name: before
+        type: string
+      - example: 50
+        in: query
+        maximum: 100
+        minimum: 1
+        name: limit
+        type: integer
+      produces:
+      - application/json
+      responses:
+        "200":
+          description: OK
+          schema:
+            allOf:
+            - $ref: '#/definitions/response.Body'
+            - properties:
+                data:
+                  items:
+                    $ref: '#/definitions/dto.GroupMessage'
+                  type: array
+              type: object
+      security:
+      - BearerAuth: []
+      summary: Group messages
+      tags:
+      - 21. Group chats
+    post:
+      consumes:
+      - application/json
+      description: Plain text only (no HTML / script). Idempotent by `client_id`.
+        Members receive `group:new`.
+      parameters:
+      - description: Group ID
+        format: uuid
+        in: path
+        name: id
+        required: true
+        type: string
+      - description: Message
+        in: body
+        name: body
+        required: true
+        schema:
+          $ref: '#/definitions/dto.GroupSendRequest'
+      produces:
+      - application/json
+      responses:
+        "201":
+          description: Created
+          schema:
+            allOf:
+            - $ref: '#/definitions/response.Body'
+            - properties:
+                data:
+                  $ref: '#/definitions/dto.GroupMessage'
+              type: object
+        "404":
+          description: GROUP_NOT_FOUND (not a member)
+          schema:
+            $ref: '#/definitions/response.ErrorResponse'
+      security:
+      - BearerAuth: []
+      summary: Send a group message
+      tags:
+      - 21. Group chats
+  /groups/{id}/messages/{messageId}:
+    delete:
+      description: The author removes their own; admins remove anyone's. The bubble
+        stays as "message removed".
+      parameters:
+      - description: Group ID
+        format: uuid
+        in: path
+        name: id
+        required: true
+        type: string
+      - description: Message ID
+        format: uuid
+        in: path
+        name: messageId
+        required: true
+        type: string
+      produces:
+      - application/json
+      responses:
+        "200":
+          description: OK
+          schema:
+            allOf:
+            - $ref: '#/definitions/response.Body'
+            - properties:
+                data:
+                  $ref: '#/definitions/dto.GroupMessage'
+              type: object
+      security:
+      - BearerAuth: []
+      summary: Remove a message
+      tags:
+      - 21. Group chats
+    patch:
+      consumes:
+      - application/json
+      parameters:
+      - description: Group ID
+        format: uuid
+        in: path
+        name: id
+        required: true
+        type: string
+      - description: Message ID
+        format: uuid
+        in: path
+        name: messageId
+        required: true
+        type: string
+      - description: New text
+        in: body
+        name: body
+        required: true
+        schema:
+          $ref: '#/definitions/dto.GroupEditRequest'
+      produces:
+      - application/json
+      responses:
+        "200":
+          description: OK
+          schema:
+            allOf:
+            - $ref: '#/definitions/response.Body'
+            - properties:
+                data:
+                  $ref: '#/definitions/dto.GroupMessage'
+              type: object
+      security:
+      - BearerAuth: []
+      summary: Edit my message (15 minutes)
+      tags:
+      - 21. Group chats
+  /groups/{id}/messages/{messageId}/pin:
+    delete:
+      parameters:
+      - description: Group ID
+        format: uuid
+        in: path
+        name: id
+        required: true
+        type: string
+      - description: Message ID
+        format: uuid
+        in: path
+        name: messageId
+        required: true
+        type: string
+      produces:
+      - application/json
+      responses:
+        "200":
+          description: OK
+          schema:
+            allOf:
+            - $ref: '#/definitions/response.Body'
+            - properties:
+                data:
+                  $ref: '#/definitions/dto.GroupMessage'
+              type: object
+      security:
+      - BearerAuth: []
+      summary: Unpin a message (admins)
+      tags:
+      - 21. Group chats
+    put:
+      parameters:
+      - description: Group ID
+        format: uuid
+        in: path
+        name: id
+        required: true
+        type: string
+      - description: Message ID
+        format: uuid
+        in: path
+        name: messageId
+        required: true
+        type: string
+      produces:
+      - application/json
+      responses:
+        "200":
+          description: OK
+          schema:
+            allOf:
+            - $ref: '#/definitions/response.Body'
+            - properties:
+                data:
+                  $ref: '#/definitions/dto.GroupMessage'
+              type: object
+        "422":
+          description: TOO_MANY_PINS
+          schema:
+            $ref: '#/definitions/response.ErrorResponse'
+      security:
+      - BearerAuth: []
+      summary: Pin a message (admins, up to 20)
+      tags:
+      - 21. Group chats
+  /groups/{id}/messages/{messageId}/reaction:
+    delete:
+      parameters:
+      - description: Group ID
+        format: uuid
+        in: path
+        name: id
+        required: true
+        type: string
+      - description: Message ID
+        format: uuid
+        in: path
+        name: messageId
+        required: true
+        type: string
+      produces:
+      - application/json
+      responses:
+        "200":
+          description: OK
+          schema:
+            allOf:
+            - $ref: '#/definitions/response.Body'
+            - properties:
+                data:
+                  $ref: '#/definitions/dto.GroupReactionUpdate'
+              type: object
+      security:
+      - BearerAuth: []
+      summary: Remove my reaction from a group message
+      tags:
+      - 21. Group chats
+    put:
+      consumes:
+      - application/json
+      description: "One emoji per member per message: \U0001F44D ❤️ \U0001F602 \U0001F62E
+        \U0001F622 \U0001F64F (anything else → 422 INVALID_REACTION).\nReacting again
+        replaces mine. Every member receives `group:reaction` with the full list."
+      parameters:
+      - description: Group ID
+        format: uuid
+        in: path
+        name: id
+        required: true
+        type: string
+      - description: Message ID
+        format: uuid
+        in: path
+        name: messageId
+        required: true
+        type: string
+      - description: Emoji
+        in: body
+        name: body
+        required: true
+        schema:
+          $ref: '#/definitions/dto.GroupReactRequest'
+      produces:
+      - application/json
+      responses:
+        "200":
+          description: OK
+          schema:
+            allOf:
+            - $ref: '#/definitions/response.Body'
+            - properties:
+                data:
+                  $ref: '#/definitions/dto.GroupReactionUpdate'
+              type: object
+        "422":
+          description: INVALID_REACTION | MESSAGE_NOT_EDITABLE (removed / system)
+          schema:
+            $ref: '#/definitions/response.ErrorResponse'
+      security:
+      - BearerAuth: []
+      summary: React to a group message
+      tags:
+      - 21. Group chats
+  /groups/{id}/mute:
+    put:
+      consumes:
+      - application/json
+      parameters:
+      - description: Group ID
+        format: uuid
+        in: path
+        name: id
+        required: true
+        type: string
+      - description: Muted?
+        in: body
+        name: body
+        required: true
+        schema:
+          $ref: '#/definitions/dto.GroupMuteRequest'
+      produces:
+      - application/json
+      responses:
+        "200":
+          description: OK
+          schema:
+            $ref: '#/definitions/response.Body'
+      security:
+      - BearerAuth: []
+      summary: Mute / unmute the group for me
+      tags:
+      - 21. Group chats
+  /groups/{id}/photo:
+    delete:
+      parameters:
+      - description: Group ID
+        format: uuid
+        in: path
+        name: id
+        required: true
+        type: string
+      produces:
+      - application/json
+      responses:
+        "200":
+          description: OK
+          schema:
+            allOf:
+            - $ref: '#/definitions/response.Body'
+            - properties:
+                data:
+                  $ref: '#/definitions/dto.GroupDetail'
+              type: object
+      security:
+      - BearerAuth: []
+      summary: Remove the group photo (admins)
+      tags:
+      - 21. Group chats
+    put:
+      consumes:
+      - multipart/form-data
+      description: |-
+        multipart/form-data with field `photo`. JPEG, PNG or WEBP, max MAX_UPLOAD_SIZE_MB, min 100x100;
+        the type is detected from the content, not the name.
+      parameters:
+      - description: Group ID
+        format: uuid
+        in: path
+        name: id
+        required: true
+        type: string
+      - description: Image file
+        in: formData
+        name: photo
+        required: true
+        type: file
+      produces:
+      - application/json
+      responses:
+        "200":
+          description: OK
+          schema:
+            allOf:
+            - $ref: '#/definitions/response.Body'
+            - properties:
+                data:
+                  $ref: '#/definitions/dto.GroupDetail'
+              type: object
+        "422":
+          description: INVALID_IMAGE
+          schema:
+            $ref: '#/definitions/response.ErrorResponse'
+        "503":
+          description: UPLOAD_UNAVAILABLE
+          schema:
+            $ref: '#/definitions/response.ErrorResponse'
+      security:
+      - BearerAuth: []
+      summary: Set the group photo (admins)
+      tags:
+      - 21. Group chats
+  /groups/{id}/pins:
+    get:
+      parameters:
+      - description: Group ID
+        format: uuid
+        in: path
+        name: id
+        required: true
+        type: string
+      produces:
+      - application/json
+      responses:
+        "200":
+          description: OK
+          schema:
+            allOf:
+            - $ref: '#/definitions/response.Body'
+            - properties:
+                data:
+                  items:
+                    $ref: '#/definitions/dto.GroupMessage'
+                  type: array
+              type: object
+      security:
+      - BearerAuth: []
+      summary: Pinned messages
+      tags:
+      - 21. Group chats
+  /groups/{id}/read:
+    post:
+      parameters:
+      - description: Group ID
+        format: uuid
+        in: path
+        name: id
+        required: true
+        type: string
+      produces:
+      - application/json
+      responses:
+        "200":
+          description: OK
+          schema:
+            $ref: '#/definitions/response.Body'
+      security:
+      - BearerAuth: []
+      summary: Mark the group read
+      tags:
+      - 21. Group chats
+  /groups/{id}/typing:
+    post:
+      parameters:
+      - description: Group ID
+        format: uuid
+        in: path
+        name: id
+        required: true
+        type: string
+      produces:
+      - application/json
+      responses:
+        "200":
+          description: OK
+          schema:
+            $ref: '#/definitions/response.Body'
+      security:
+      - BearerAuth: []
+      summary: I'm typing (live `group:typing` to the others)
+      tags:
+      - 21. Group chats
+  /groups/unread:
+    get:
+      produces:
+      - application/json
+      responses:
+        "200":
+          description: OK
+          schema:
+            allOf:
+            - $ref: '#/definitions/response.Body'
+            - properties:
+                data:
+                  $ref: '#/definitions/dto.GroupUnread'
+              type: object
+      security:
+      - BearerAuth: []
+      summary: Unread group messages (badge)
+      tags:
+      - 21. Group chats
   /guides:
     get:
       description: Only approved, active and available guides are listed. Contact
@@ -11516,8 +12984,9 @@ paths:
     get:
       description: |-
         Used by chat headers (direct and booking chat). Guides are public; a traveller's profile is
-        visible only to people they chat or have a booking with (others get 404). Includes @username,
-        live presence and travel stats — never contact details, date of birth or gender.
+        visible to people they chat or have a booking with. Another traveller who has not chatted with
+        them yet (new chat found by @username) gets only the basic card: name, photo, @username, presence.
+        Anyone else gets 404. Never contact details, date of birth or gender.
       parameters:
       - description: User ID
         format: uuid
@@ -11648,6 +13117,42 @@ paths:
       security:
       - BearerAuth: []
       summary: Reply to a review of my tour (guide, once)
+      tags:
+      - 17. Reviews
+  /reviews/latest:
+    get:
+      description: |-
+        The 20 newest visible reviews that have a comment — kind=guide (tours) or kind=hotel (stays).
+        The reviewer id is not exposed.
+      parameters:
+      - enum:
+        - guide
+        - hotel
+        example: guide
+        in: query
+        name: kind
+        type: string
+      - example: 20
+        in: query
+        maximum: 20
+        minimum: 1
+        name: limit
+        type: integer
+      produces:
+      - application/json
+      responses:
+        "200":
+          description: OK
+          schema:
+            allOf:
+            - $ref: '#/definitions/response.Body'
+            - properties:
+                data:
+                  items:
+                    $ref: '#/definitions/dto.Highlight'
+                  type: array
+              type: object
+      summary: Newest traveller reviews (home page)
       tags:
       - 17. Reviews
   /tourist-spots:

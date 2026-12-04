@@ -170,7 +170,7 @@ type TripPlanQuery struct {
 // ================================================================== chat
 
 type MessageRequest struct {
-	Body string `json:"body" binding:"required,min=1,max=2000" example:"Hi! We land at 6:30 pm, see you at the bus stand."`
+	Body string `json:"body" binding:"required,min=1,max=2000,safe_text" example:"Hi! We land at 6:30 pm, see you at the bus stand."`
 }
 
 // MessageResponse — kind "system" is a note from CholoBangladesh (sender.id = "system",

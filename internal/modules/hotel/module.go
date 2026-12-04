@@ -76,6 +76,8 @@ func (m *Module) Routes(rg *gin.RouterGroup) {
 	otpLimit := middleware.RateLimit(d.Limiter, "otp-send", rl.OTPSendPer10Min, 10*time.Minute, middleware.ByIP)
 	searchLimit := middleware.RateLimit(d.Limiter, "hotel-search", 90, time.Minute, middleware.ByIP)
 	bookLimit := middleware.RateLimit(d.Limiter, "hotel-book", 20, time.Hour, middleware.ByUserOrIP)
+	// short burst window on new stay requests: max 5 in 10 minutes (on top of 20/hour)
+	bookBurst := middleware.RateLimit(d.Limiter, "hotel-book-burst", 5, 10*time.Minute, middleware.ByUserOrIP)
 	payLimit := middleware.RateLimit(d.Limiter, "hotel-pay", 20, time.Hour, middleware.ByUserOrIP)
 	returnLimit := middleware.RateLimit(d.Limiter, "hotel-pay-return", 30, time.Minute, middleware.ByIP)
 	uploadLimit := middleware.RateLimit(d.Limiter, "hotel-upload", rl.UploadsPerHour*5, time.Hour, middleware.ByUserOrIP)
@@ -110,7 +112,7 @@ func (m *Module) Routes(rg *gin.RouterGroup) {
 
 	b := rg.Group("/hotel-bookings", middleware.NoStore(), auth)
 	{
-		b.POST("", tourist, bookLimit, h.CreateBooking)
+		b.POST("", tourist, bookBurst, bookLimit, h.CreateBooking)
 		b.GET("/me", tourist, h.MyBookings)
 		b.GET("/:id", tourist, h.MyBooking)
 		b.POST("/:id/cancel", tourist, writeLimit, h.CancelBooking)

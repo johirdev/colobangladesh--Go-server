@@ -66,3 +66,29 @@ type ReviewList struct {
 	Summary Summary    `json:"summary"`
 	Reviews ReviewPage `json:"reviews"`
 }
+
+type LatestQuery struct {
+	Kind  string `form:"kind" binding:"omitempty,oneof=guide hotel" example:"guide"`
+	Limit int    `form:"limit" binding:"omitempty,gte=1,lte=20" example:"20"`
+}
+
+// Highlight: a recent traveller review for the home page.
+type Highlight struct {
+	ID        string    `json:"id"`
+	Kind      string    `json:"kind" example:"guide"`
+	Rating    float64   `json:"rating" example:"4.5"`
+	Title     *string   `json:"title,omitempty"`
+	Comment   string    `json:"comment"`
+	Photo     *string   `json:"photo,omitempty"`
+	CreatedAt time.Time `json:"created_at"`
+	Author    Author    `json:"author"`
+	Subject   struct {
+		ID    string  `json:"id"`
+		Name  string  `json:"name" example:"Rahim Uddin"`
+		Image *string `json:"image,omitempty"`
+		Slug  *string `json:"slug,omitempty"`
+	} `json:"subject"`
+	ItemID    *string `json:"item_id,omitempty"`
+	ItemTitle *string `json:"item_title,omitempty" example:"Full-day Sundarbans boat safari"`
+	Place     *string `json:"place,omitempty" example:"Sundarbans"`
+}

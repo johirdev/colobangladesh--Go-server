@@ -55,9 +55,10 @@ func (s *Service) UpdateProfile(ctx context.Context, userID uuid.UUID, req dto.U
 		}
 		f["full_name"] = name
 	}
-	optional("bio", req.Bio, nil)
+	optional("bio", req.Bio, validation.CleanText)
 	optional("gender", req.Gender, nil)
 	optional("city", req.City, nil)
+	optional("address", req.Address, func(s string) string { return strings.Join(strings.Fields(s), " ") })
 	optional("country_code", req.CountryCode, strings.ToUpper)
 	if req.PreferredLanguage != nil && *req.PreferredLanguage != "" {
 		f["preferred_language"] = *req.PreferredLanguage

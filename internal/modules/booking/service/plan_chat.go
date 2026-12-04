@@ -298,7 +298,7 @@ func (s *Service) SendMessage(ctx context.Context, viewer uuid.UUID, role string
 	if !b.Live() {
 		return nil, domain.ErrChatClosed
 	}
-	body := strings.TrimSpace(req.Body)
+	body := validation.CleanText(req.Body) // drops control / zero-width chars; markup was refused by safe_text
 	if body == "" {
 		return nil, apperror.ErrValidation
 	}
@@ -337,7 +337,7 @@ func (s *Service) adminMessage(ctx context.Context, adminID uuid.UUID, b *domain
 	if !b.IsPaid() && b.PaymentStatus != domain.PayRefunded {
 		return nil, domain.ErrChatClosed
 	}
-	body := strings.TrimSpace(req.Body)
+	body := validation.CleanText(req.Body) // drops control / zero-width chars; markup was refused by safe_text
 	if body == "" {
 		return nil, apperror.ErrValidation
 	}

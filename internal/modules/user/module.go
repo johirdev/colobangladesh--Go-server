@@ -165,6 +165,7 @@ func (m *Module) Routes(rg *gin.RouterGroup) {
 	{
 		adm.GET("/users", d.Perm(shared.PermUsersView), h.AdminListUsers)
 		adm.GET("/users/:id", d.Perm(shared.PermUsersView), h.AdminGetUser)
+		adm.GET("/users/:id/overview", d.Perm(shared.PermUsersView), h.AdminUserOverview)
 		adm.PATCH("/users/:id/status", d.Perm(shared.PermUsersManage), h.AdminSetUserStatus)
 		adm.PATCH("/users/:id/role", d.Perm(shared.PermUsersManage), h.AdminSetUserRole)
 		adm.GET("/guide-verifications", d.Perm(shared.PermGuidesView, shared.PermGuidesVerify), h.AdminListVerifications)

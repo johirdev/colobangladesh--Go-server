@@ -8,6 +8,7 @@
 //	seed              demo accounts, Bangladesh geo data, 20 default tourist spots,
 //	                  demo payment numbers, gigs and 12 demo hotels with bookings
 //	                  (idempotent: existing rows are skipped)
+//	seed-demo         busy-marketplace demo data + DEMO_ACCOUNTS.md (dev only)
 //	reset-db          DROP every table, re-run migrations (dev only)
 //	fresh             reset-db + reset-redis + seed (dev only)
 //	reset-redis       FLUSHDB: OTPs, lockouts, rate limits, caches (dev only)
@@ -44,6 +45,9 @@ const SeedPassword = "Password123"
 const usage = `usage: manage <command> [--force]
 
   seed              demo accounts + geo data + 20 tourist spots + demo gigs + demo hotels
+  seed-demo         5-6 guides + gigs per place, ~300 travellers, bookings, reviews
+                    and DEMO_ACCOUNTS.md (--travellers=N, --doc=path) (dev only)
+  clear-demo        remove every seed-demo account and its data  (dev only)
   reset-db          drop all tables and re-run migrations       (dev only)
   fresh             reset-db + reset-redis + seed               (dev only)
   reset-redis       flush Redis (OTPs, locks, rate limits)      (dev only)
@@ -91,6 +95,36 @@ func run(cmd string, args []string) error {
 			return err
 		}
 		return seedHotelData(ctx, db, cfg)
+
+	case "seed-demo":
+		if err := devOnly(); err != nil {
+			return err
+		}
+		db, err := openDB(cfg)
+		if err != nil {
+			return err
+		}
+		travellers, doc := 300, "DEMO_ACCOUNTS.md"
+		for _, a := range args {
+			if v, ok := strings.CutPrefix(a, "--travellers="); ok {
+				if _, err := fmt.Sscan(v, &travellers); err != nil || travellers < 1 || travellers > 5000 {
+					return errors.New("--travellers must be 1..5000")
+				}
+			} else if v, ok := strings.CutPrefix(a, "--doc="); ok {
+				doc = v
+			}
+		}
+		return seedDemo(ctx, db, cfg, travellers, doc)
+
+	case "clear-demo":
+		if err := devOnly(); err != nil {
+			return err
+		}
+		db, err := openDB(cfg)
+		if err != nil {
+			return err
+		}
+		return clearDemo(ctx, db)
 
 	case "reset-db":
 		if err := devOnly(); err != nil {

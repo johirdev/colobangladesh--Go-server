@@ -182,6 +182,18 @@ type BookableGig struct {
 }
 
 // BusyRange is a date range a guide is already booked for (accepted bookings).
+// OpenRequest is one of a tourist's booking requests still waiting for the guide (status pending).
+type OpenRequest struct {
+	BookingID uuid.UUID
+	GigID     uuid.UUID
+	Start     time.Time
+	End       time.Time
+}
+
+// MaxOpenRequests caps how many unanswered requests one tourist may have at once
+// (stops request spam while still allowing a few parallel enquiries).
+const MaxOpenRequests = 5
+
 type BusyRange struct {
 	BookingID uuid.UUID
 	Start     time.Time
@@ -393,6 +405,8 @@ type Repository interface {
 	UpdateBooking(ctx context.Context, id uuid.UUID, fields map[string]any) error
 	// GuideBusy lists the guide's accepted bookings overlapping [from, to] (except one booking).
 	GuideBusy(ctx context.Context, guideID uuid.UUID, from, to time.Time, except uuid.UUID) ([]BusyRange, error)
+	// OpenRequests lists the tourist's pending (unanswered) booking requests.
+	OpenRequests(ctx context.Context, userID uuid.UUID) ([]OpenRequest, error)
 	// LockGuide serialises accept decisions for one guide (prevents double-booking races).
 	LockGuide(ctx context.Context, guideID uuid.UUID) error
 	// Counters keep gig/guide statistics in sync.
@@ -440,6 +454,8 @@ var (
 	ErrTourDatePast      = apperror.New(http.StatusUnprocessableEntity, "TOUR_DATE_IN_PAST", "choose today or a future date")
 	ErrBadDateRange      = apperror.New(http.StatusUnprocessableEntity, "INVALID_DATE_RANGE", "the end date must be on or after the start date (max 60 days)")
 	ErrDatesTaken        = apperror.New(http.StatusConflict, "DATES_ALREADY_BOOKED", "the guide is already booked on some of these dates")
+	ErrDuplicateRequest  = apperror.New(http.StatusConflict, "DUPLICATE_BOOKING_REQUEST", "you already sent a request for this tour on these dates — wait for the guide's reply")
+	ErrTooManyOpen       = apperror.New(http.StatusTooManyRequests, "TOO_MANY_OPEN_REQUESTS", "you have too many requests waiting for a reply — wait for a guide to answer or cancel one first")
 	ErrInvalidTransition = apperror.New(http.StatusConflict, "BOOKING_STATUS_CONFLICT", "this action is not possible in the booking's current status")
 	ErrTourNotStarted    = apperror.New(http.StatusConflict, "TOUR_NOT_STARTED", "a tour can be confirmed as completed on or after its start date")
 	ErrTourNotEnded      = apperror.New(http.StatusConflict, "TOUR_NOT_ENDED", "admins can complete a tour only after its end date has passed")

@@ -128,6 +128,20 @@ func (s *Service) Create(ctx context.Context, userID uuid.UUID, req dto.CreateBo
 	} else if len(busy) > 0 {
 		return nil, domain.ErrDatesTaken.WithDetails(busyDetails(busy))
 	}
+	// anti-spam: no second request for the same tour + overlapping days while the first one
+	// is unanswered, and only a handful of unanswered requests at a time.
+	open, err := s.repo.OpenRequests(ctx, userID)
+	if err != nil {
+		return nil, err
+	}
+	for _, o := range open {
+		if o.GigID == gig.ID && !o.Start.After(end) && !o.End.Before(start) {
+			return nil, domain.ErrDuplicateRequest.WithDetails(map[string]string{"booking_id": o.BookingID.String()})
+		}
+	}
+	if len(open) >= domain.MaxOpenRequests {
+		return nil, domain.ErrTooManyOpen.WithDetails(map[string]int{"max_open_requests": domain.MaxOpenRequests})
+	}
 
 	total := gig.Price
 	if gig.PricingType == "per_person" {
@@ -136,7 +150,7 @@ func (s *Service) Create(ctx context.Context, userID uuid.UUID, req dto.CreateBo
 	b := &domain.Booking{ID: uuid.Must(uuid.NewV7()), Code: newCode(), GigID: gig.ID, GuideID: gig.GuideID, UserID: userID,
 		SpotID: gig.SpotID, TourDate: start, EndDate: end, StartTime: req.StartTime, GroupSize: req.GroupSize,
 		PricingType: gig.PricingType, UnitPrice: gig.Price, TotalAmount: total, Currency: gig.Currency,
-		Status: domain.StatusPending, PaymentStatus: domain.PayUnpaid, Note: trim(req.Note)}
+		Status: domain.StatusPending, PaymentStatus: domain.PayUnpaid, Note: cleanText(req.Note)}
 	if req.ContactPhone != nil {
 		if p, ok := phone.NormalizeE164(*req.ContactPhone); ok {
 			b.ContactPhone = &p

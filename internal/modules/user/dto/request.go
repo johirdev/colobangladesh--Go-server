@@ -55,7 +55,7 @@ type CompleteLocalUserRegistrationRequest struct {
 	RegistrationToken string  `json:"registration_token" binding:"required,min=20,max=200" example:"q4Zr8...registration-token"`
 	FullName          string  `json:"full_name" binding:"required,min=2,max=100,person_name" example:"Tanvir Ahmed"`
 	Password          *string `json:"password" binding:"omitempty,strong_password" example:"Travel2026!"`
-	City              *string `json:"city" binding:"omitempty,max=100" example:"Chattogram"`
+	City              *string `json:"city" binding:"omitempty,max=100,place_name" example:"Chattogram"`
 	PreferredLanguage *string `json:"preferred_language" binding:"omitempty,lang" example:"bn"`
 }
 
@@ -127,11 +127,13 @@ type UsernameQuery struct {
 // Send an empty string to clear an optional text field.
 type UpdateProfileRequest struct {
 	FullName          *string `json:"full_name" binding:"omitempty,min=2,max=100,person_name" example:"Emma Watson"`
-	Bio               *string `json:"bio" binding:"omitempty,max=500" example:"Backpacker who loves rivers and street food."`
+	Bio               *string `json:"bio" binding:"omitempty,max=500,safe_text" example:"Backpacker who loves rivers and street food."`
 	Gender            *string `json:"gender" binding:"omitempty,oneof=male female other prefer_not_to_say" example:"female"`
 	DateOfBirth       *string `json:"date_of_birth" binding:"omitempty,datetime=2006-01-02" example:"1995-04-21"`
 	CountryCode       *string `json:"country_code" binding:"omitempty,country" example:"GB"`
-	City              *string `json:"city" binding:"omitempty,max=100" example:"London"`
+	City              *string `json:"city" binding:"omitempty,max=100,place_name" example:"London"`
+	// Address: one line, e.g. "House 12, Road 5, Gulshan-2, Dhaka, Bangladesh". "" clears it.
+	Address           *string `json:"address" binding:"omitempty,min=5,max=200,address_line" example:"House 12, Road 5, Gulshan-2, Dhaka, Bangladesh"`
 	PreferredLanguage *string `json:"preferred_language" binding:"omitempty,lang" example:"en"`
 	WhatsappNumber    *string `json:"whatsapp_number" binding:"omitempty,intl_phone" example:"+447911123456"`
 }

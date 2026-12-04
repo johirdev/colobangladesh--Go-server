@@ -12,10 +12,24 @@ import (
 	"cholobangladesh-server/internal/shared/web"
 	"cholobangladesh-server/pkg/jsonb"
 	"cholobangladesh-server/pkg/listing"
+	"cholobangladesh-server/pkg/phone"
 	"cholobangladesh-server/pkg/response"
 
 	"github.com/google/uuid"
 )
+
+// e164 stores contact numbers in one canonical form (+8801712345678); the "intl_phone"
+// rule on the request has already rejected anything that is not a phone number.
+func e164(p *string) *string {
+	v := trim(p)
+	if v == nil {
+		return nil
+	}
+	if n, ok := phone.NormalizeE164(*v); ok {
+		return &n
+	}
+	return v
+}
 
 // Create books rooms for a tourist. Everything that decides the price is read from the
 // database inside a transaction that locks the room type row, so two people can never get
@@ -45,7 +59,7 @@ func (s *Service) Create(ctx context.Context, userID uuid.UUID, req dto.CreateBo
 
 	b := &domain.Booking{ID: newID(), HotelID: h.ID, RoomTypeID: roomID, OwnerID: h.OwnerID, UserID: userID,
 		CheckIn: in, CheckOut: out, Nights: n, Rooms: req.Rooms, Adults: req.Adults, Children: req.Children,
-		GuestName: strings.TrimSpace(req.GuestName), GuestPhone: trim(req.GuestPhone),
+		GuestName: strings.TrimSpace(req.GuestName), GuestPhone: e164(req.GuestPhone),
 		GuestEmail: trim(req.GuestEmail), SpecialRequest: trim(req.SpecialRequest), Currency: domain.DefaultCurrency,
 		CommissionPercent: h.CommissionPercent, Status: domain.BookingRequested, PaymentStatus: domain.PayUnpaid}
 

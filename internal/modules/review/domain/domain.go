@@ -99,6 +99,7 @@ type Repository interface {
 	Update(ctx context.Context, id uuid.UUID, fields map[string]any) error
 	// RefreshRatings recomputes rating_avg/rating_count for the gig, guide and spot.
 	RefreshRatings(ctx context.Context, gigID, guideID, spotID uuid.UUID) error
+	HighlightReader
 }
 
 type FileStorage interface {
@@ -115,3 +116,29 @@ var (
 	ErrAlreadyReplied     = apperror.New(http.StatusConflict, "ALREADY_REPLIED", "you have already replied to this review")
 	ErrStorageUnavailable = apperror.New(http.StatusServiceUnavailable, "UPLOAD_UNAVAILABLE", "photo uploads are temporarily unavailable")
 )
+
+// Highlight is one recent public review for the home page ("what travellers say"): a guide tour or a hotel stay.
+type Highlight struct {
+	ID            uuid.UUID
+	Kind          string  // guide | hotel
+	Rating        float64 // guide reviews are whole stars, hotel reviews can be half stars
+	Title         *string
+	Comment       string
+	Photo         *string
+	CreatedAt     time.Time
+	AuthorName    string
+	AuthorAvatar  *string
+	AuthorCountry *string
+	SubjectID     uuid.UUID  // guide user id / hotel id
+	SubjectName   string     // guide name / hotel name
+	SubjectImage  *string    // guide avatar / hotel cover
+	SubjectSlug   *string    // hotel slug
+	ItemID        *uuid.UUID // gig id (guide reviews)
+	ItemTitle     *string    // gig title
+	Place         *string    // tourist spot / district
+}
+
+// HighlightReader lists the newest visible reviews with text (kind = guide | hotel).
+type HighlightReader interface {
+	Latest(ctx context.Context, kind string, limit int) ([]Highlight, error)
+}

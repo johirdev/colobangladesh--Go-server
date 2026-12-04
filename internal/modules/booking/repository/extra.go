@@ -47,6 +47,23 @@ func (r *postgres) GuideBusy(ctx context.Context, guideID uuid.UUID, from, to ti
 	return out, err
 }
 
+func (r *postgres) OpenRequests(ctx context.Context, userID uuid.UUID) ([]domain.OpenRequest, error) {
+	var rows []struct {
+		ID       uuid.UUID
+		GigID    uuid.UUID
+		TourDate time.Time
+		EndDate  time.Time
+	}
+	err := r.q(ctx).Table("bookings").Select("id, gig_id, tour_date, end_date").
+		Where("user_id = ? AND status = ?", userID, domain.StatusPending).
+		Order("created_at DESC").Limit(100).Scan(&rows).Error
+	out := make([]domain.OpenRequest, 0, len(rows))
+	for _, x := range rows {
+		out = append(out, domain.OpenRequest{BookingID: x.ID, GigID: x.GigID, Start: x.TourDate, End: x.EndDate})
+	}
+	return out, err
+}
+
 func (r *postgres) LockGuide(ctx context.Context, guideID uuid.UUID) error {
 	return r.q(ctx).Exec("SELECT 1 FROM users WHERE id = ? FOR UPDATE", guideID).Error
 }

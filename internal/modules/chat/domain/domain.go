@@ -2,6 +2,7 @@
 package domain
 
 import (
+	"bytes"
 	"context"
 	"net/http"
 	"slices"
@@ -21,11 +22,24 @@ const (
 	MaxBody = 2000
 )
 
-// Conversation: one per (traveller, guide) pair (table conversations).
+// Conversation kinds. Direct messages are peer chats: a traveller writes to travellers, a guide to
+// guides. A traveller and a guide talk only in the booking chat (after payment), never here.
+const (
+	ConvUser   = "user"   // traveller ↔ traveller
+	ConvGuide  = "guide"  // guide ↔ guide
+	ConvLegacy = "legacy" // old traveller ↔ guide chat: hidden and read-only (kept for audit)
+)
+
+// Conversation: one per pair (table conversations).
+//
+// For peer chats (kind user / guide) UserID and GuideID are simply side A and side B, stored in
+// canonical order (A < B) so the unique pair index makes "start a chat" race-free. For legacy rows
+// they are the traveller and the guide.
 type Conversation struct {
 	ID              uuid.UUID `gorm:"type:uuid;primaryKey"`
-	UserID          uuid.UUID `gorm:"type:uuid"` // traveller
-	GuideID         uuid.UUID `gorm:"type:uuid"`
+	Kind            string
+	UserID          uuid.UUID `gorm:"type:uuid"` // side A (legacy: traveller)
+	GuideID         uuid.UUID `gorm:"type:uuid"` // side B (legacy: guide)
 	LastMessageAt   *time.Time
 	LastMessageBody *string
 	LastMessageKind *string
@@ -68,6 +82,28 @@ func (c *Conversation) VisibleTo(viewer uuid.UUID) bool {
 
 // IsParty reports whether the user takes part in the conversation.
 func (c *Conversation) IsParty(uid uuid.UUID) bool { return uid == c.UserID || uid == c.GuideID }
+
+// Live: a peer chat (legacy traveller ↔ guide chats are closed).
+func (c *Conversation) Live() bool { return c.Kind == ConvUser || c.Kind == ConvGuide }
+
+// Pair returns the two ids in canonical order (the same order PostgreSQL's uuid "<" uses).
+func Pair(a, b uuid.UUID) (uuid.UUID, uuid.UUID) {
+	if bytes.Compare(a[:], b[:]) > 0 {
+		return b, a
+	}
+	return a, b
+}
+
+// KindFor is the conversation kind a role may open ("" = that role has no direct messages).
+func KindFor(role string) string {
+	switch role {
+	case "user":
+		return ConvUser
+	case "guide":
+		return ConvGuide
+	}
+	return ""
+}
 
 // Message (table conversation_messages).
 type Message struct {
@@ -224,15 +260,17 @@ type Filter struct {
 
 type Repository interface {
 	GuideActive(ctx context.Context, guideID uuid.UUID) (bool, error)
-	// GetOrCreate returns the pair's conversation, creating it the first time.
-	GetOrCreate(ctx context.Context, userID, guideID uuid.UUID) (*Conversation, error)
-	Find(ctx context.Context, userID, guideID uuid.UUID) (*Conversation, error)
+	// GetOrCreate returns the pair's peer conversation, creating it the first time (race-safe).
+	GetOrCreate(ctx context.Context, kind string, a, b uuid.UUID) (*Conversation, error)
+	// Find returns the pair's peer conversation (nil when they never wrote).
+	Find(ctx context.Context, a, b uuid.UUID) (*Conversation, error)
 	Get(ctx context.Context, id, viewer uuid.UUID) (*Conversation, error)
 	List(ctx context.Context, f Filter) (listing.Result[Conversation], error)
 	// Messages: newest first, older than `before`, newer than `after` (the viewer's delete), at most limit.
 	Messages(ctx context.Context, convID uuid.UUID, before, after *time.Time, limit int) ([]Message, error)
-	// SearchPeople finds active accounts of `role` by username prefix (and, when byName, by name).
-	SearchPeople(ctx context.Context, viewer uuid.UUID, role, q string, byName bool, limit int) ([]PersonHit, error)
+	// FindPeople runs one classified people search (phone / e-mail exact, username exact + prefix,
+	// guide name) for active accounts of `role`; never the viewer. At most `limit` hits.
+	FindPeople(ctx context.Context, viewer uuid.UUID, role string, q PeopleQuery, limit int) ([]PersonHit, error)
 	// TravellerActive: an active traveller (role user) — a guide may start a chat with them.
 	TravellerActive(ctx context.Context, userID uuid.UUID) (bool, error)
 	// Related: the two have a conversation or a booking together.
@@ -283,20 +321,20 @@ var (
 	ErrOnlyGuideSharesGigs  = apperror.New(http.StatusForbidden, "ONLY_GUIDE_SHARES_GIGS", "only the guide can share gigs in this chat")
 	ErrBlocked              = apperror.New(http.StatusForbidden, "CONVERSATION_BLOCKED", "this conversation is blocked")
 	ErrNotBlocker           = apperror.New(http.StatusForbidden, "NOT_BLOCKER", "only the person who blocked this conversation can unblock it")
-	ErrWaitForReply         = apperror.New(http.StatusTooManyRequests, "WAIT_FOR_REPLY", "please wait for the guide to reply before sending more messages")
-	ErrWaitForTraveller     = apperror.New(http.StatusTooManyRequests, "WAIT_FOR_REPLY", "please wait for the traveller to reply before sending more messages")
+	ErrWaitForReply         = apperror.New(http.StatusTooManyRequests, "WAIT_FOR_REPLY", "please wait for a reply before sending more messages")
 	ErrUserNotFound         = apperror.New(http.StatusNotFound, "USER_NOT_FOUND", "user not found")
-	ErrCannotMessage        = apperror.New(http.StatusForbidden, "CANNOT_MESSAGE", "travellers can message guides, and guides can message travellers")
+	ErrCannotMessage        = apperror.New(http.StatusForbidden, "CANNOT_MESSAGE", "travellers message travellers and guides message guides — talk to your guide in the booking chat after payment")
 	ErrMessageNotFound      = apperror.New(http.StatusNotFound, "MESSAGE_NOT_FOUND", "message not found")
 	ErrNotYourMessage       = apperror.New(http.StatusForbidden, "NOT_YOUR_MESSAGE", "you can only edit your own messages")
 	ErrNotEditable          = apperror.New(http.StatusUnprocessableEntity, "MESSAGE_NOT_EDITABLE", "only text messages can be edited")
 	ErrEditWindowOver       = apperror.New(http.StatusUnprocessableEntity, "EDIT_WINDOW_OVER", "messages can only be edited for 15 minutes after sending")
 	ErrBadReaction          = apperror.New(http.StatusUnprocessableEntity, "INVALID_REACTION", "pick one of the available reactions")
+	ErrTooManyPhoneLookups  = apperror.New(http.StatusTooManyRequests, "TOO_MANY_PHONE_LOOKUPS", "too many phone / e-mail searches — try again in an hour, or search by @username")
 	ErrAlreadyReported      = apperror.New(http.StatusConflict, "ALREADY_REPORTED", "you already reported this conversation — our team is reviewing it")
 )
 
 // MaxBulkDelete: conversations one delete request may remove.
 const MaxBulkDelete = 100
 
-// MaxUnanswered: messages a traveller can send before the guide's first reply (anti-spam).
+// MaxUnanswered: messages whoever starts a chat can send before the other side's first reply (anti-spam).
 const MaxUnanswered = 5

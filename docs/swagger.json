@@ -3264,6 +3264,59 @@
                 }
             }
         },
+        "/admin/users/{id}/overview": {
+            "get": {
+                "security": [
+                    {
+                        "BearerAuth": []
+                    }
+                ],
+                "description": "Everything about one account for the admin user page: tour bookings as traveller and as\nguide (counts by status, money spent / earned, commission), hotel stays, coupons, reviews\nwritten / received, gigs, wallet + withdrawals, owned hotel, chats, reports filed / against,\nactive devices (user agent, IP, last used) and the latest account events (audit log).\nRead-only. Session tokens, identity documents and payout account numbers are never included.",
+                "produces": [
+                    "application/json"
+                ],
+                "tags": [
+                    "8. Admin"
+                ],
+                "summary": "A user at a glance (admin)",
+                "parameters": [
+                    {
+                        "type": "string",
+                        "format": "uuid",
+                        "description": "User ID",
+                        "name": "id",
+                        "in": "path",
+                        "required": true
+                    }
+                ],
+                "responses": {
+                    "200": {
+                        "description": "OK",
+                        "schema": {
+                            "allOf": [
+                                {
+                                    "$ref": "#/definitions/response.Body"
+                                },
+                                {
+                                    "type": "object",
+                                    "properties": {
+                                        "data": {
+                                            "$ref": "#/definitions/dto.AdminUserOverview"
+                                        }
+                                    }
+                                }
+                            ]
+                        }
+                    },
+                    "404": {
+                        "description": "USER_NOT_FOUND",
+                        "schema": {
+                            "$ref": "#/definitions/response.ErrorResponse"
+                        }
+                    }
+                }
+            }
+        },
         "/admin/users/{id}/role": {
             "patch": {
                 "security": [
@@ -5699,7 +5752,7 @@
                         "BearerAuth": []
                     }
                 ],
-                "description": "A traveller writes to a guide (from the guide's profile or the people search), or a guide\nwrites to a traveller found by @username. Pass the person in `to` (`guide_id` still works\nfor travellers). Creates the conversation the first time, then reuses it. Whoever starts can\nsend 5 messages until the other side replies. Both sides receive `dm:new` over Socket.IO.",
+                "description": "Peer chats only: a traveller writes to another traveller, a guide to another guide. A traveller\nand a guide talk ONLY in the booking chat (`/bookings/{id}/messages`), which opens once the booking\nis paid — trying to start one here returns 403 CANNOT_MESSAGE. Pass the person in `to`.\nCreates the conversation the first time (race-safe), then reuses it. Whoever starts can send\n5 messages until the other side replies. Both sides receive `dm:new` over Socket.IO.",
                 "consumes": [
                     "application/json"
                 ],
@@ -5709,7 +5762,7 @@
                 "tags": [
                     "20. Messages"
                 ],
-                "summary": "Start a chat (\"Contact me\" / message by @username)",
+                "summary": "Start a peer chat (message by @username)",
                 "parameters": [
                     {
                         "description": "Guide + first message",
@@ -5740,8 +5793,14 @@
                             ]
                         }
                     },
+                    "403": {
+                        "description": "CANNOT_MESSAGE (traveller ↔ guide, or admin)",
+                        "schema": {
+                            "$ref": "#/definitions/response.ErrorResponse"
+                        }
+                    },
                     "404": {
-                        "description": "GUIDE_NOT_FOUND",
+                        "description": "USER_NOT_FOUND",
                         "schema": {
                             "$ref": "#/definitions/response.ErrorResponse"
                         }
@@ -5813,19 +5872,34 @@
                         "BearerAuth": []
                     }
                 ],
-                "description": "Travellers find guides (by @username or name); guides find travellers (by @username only —\nat least 2 characters). Exact username first. `conversation_id` is set when you already chat.",
+                "description": "Travellers find travellers (by @username, exact BD mobile number or exact e-mail); guides find guides (also\nby name). Usernames need at least 2 characters; phone / e-mail lookups are capped at 30 per hour.\nExact username first. The phone / e-mail is never returned. `conversation_id` is set when you already chat.",
                 "produces": [
                     "application/json"
                 ],
                 "tags": [
                     "20. Messages"
                 ],
-                "summary": "Find someone to message (by @username)",
+                "summary": "Find someone to message (@username, phone or e-mail)",
                 "parameters": [
                     {
-                        "maxLength": 40,
+                        "enum": [
+                            "auto",
+                            "phone",
+                            "email",
+                            "username",
+                            "name"
+                        ],
+                        "type": "string",
+                        "example": "auto",
+                        "description": "What q is. Omit (or \"auto\") to let the server detect it: phone → e-mail → username → name.",
+                        "name": "by",
+                        "in": "query"
+                    },
+                    {
+                        "maxLength": 120,
                         "type": "string",
                         "example": "@johir",
+                        "description": "@username, a full BD mobile number, a full e-mail address, or (guides only) a guide's name.",
                         "name": "q",
                         "in": "query",
                         "required": true
@@ -5899,14 +5973,14 @@
                         "BearerAuth": []
                     }
                 ],
-                "description": "`data` is null when the traveller has not written to this guide yet.",
+                "description": "`data` is null when the two have no peer chat yet (path name kept for compatibility).",
                 "produces": [
                     "application/json"
                 ],
                 "tags": [
                     "20. Messages"
                 ],
-                "summary": "My conversation with a guide",
+                "summary": "My peer conversation with someone",
                 "parameters": [
                     {
                         "type": "string",
@@ -6108,7 +6182,7 @@
                         "BearerAuth": []
                     }
                 ],
-                "description": "Text (`body`), or — guide only — a gig card (`gig_id`, own active gig) with an optional note.\nThe traveller sees the card with a \"Book this tour\" link.",
+                "description": "Plain text (`body`, no HTML / script markup). Tour cards (`gig_id`) are not allowed in peer chats.",
                 "consumes": [
                     "application/json"
                 ],
@@ -7819,6 +7893,1280 @@
                                     }
                                 }
                             ]
+                        }
+                    }
+                }
+            }
+        },
+        "/groups": {
+            "get": {
+                "security": [
+                    {
+                        "BearerAuth": []
+                    }
+                ],
+                "description": "Most recent activity first, with my unread count (capped at 100) and the last message. `?q=` searches names.",
+                "produces": [
+                    "application/json"
+                ],
+                "tags": [
+                    "21. Group chats"
+                ],
+                "summary": "My groups",
+                "responses": {
+                    "200": {
+                        "description": "OK",
+                        "schema": {
+                            "allOf": [
+                                {
+                                    "$ref": "#/definitions/response.Body"
+                                },
+                                {
+                                    "type": "object",
+                                    "properties": {
+                                        "data": {
+                                            "$ref": "#/definitions/dto.GroupPage"
+                                        }
+                                    }
+                                }
+                            ]
+                        }
+                    }
+                }
+            },
+            "post": {
+                "security": [
+                    {
+                        "BearerAuth": []
+                    }
+                ],
+                "description": "Travellers create traveller groups, guides create guide groups (find people first with\n`GET /conversations/people?q=` — phone, e-mail or @username). You become the owner. Up to 199 others\n(200 members); people of another role, suspended or unknown are skipped. Upload the photo afterwards\nwith `PUT /groups/{id}/photo`. Every member receives `group:updated`.",
+                "consumes": [
+                    "application/json"
+                ],
+                "produces": [
+                    "application/json"
+                ],
+                "tags": [
+                    "21. Group chats"
+                ],
+                "summary": "Create a group",
+                "parameters": [
+                    {
+                        "description": "Name + members",
+                        "name": "body",
+                        "in": "body",
+                        "required": true,
+                        "schema": {
+                            "$ref": "#/definitions/dto.GroupCreateRequest"
+                        }
+                    }
+                ],
+                "responses": {
+                    "201": {
+                        "description": "Created",
+                        "schema": {
+                            "allOf": [
+                                {
+                                    "$ref": "#/definitions/response.Body"
+                                },
+                                {
+                                    "type": "object",
+                                    "properties": {
+                                        "data": {
+                                            "$ref": "#/definitions/dto.GroupDetail"
+                                        }
+                                    }
+                                }
+                            ]
+                        }
+                    },
+                    "403": {
+                        "description": "CANNOT_CREATE_GROUP (admins)",
+                        "schema": {
+                            "$ref": "#/definitions/response.ErrorResponse"
+                        }
+                    },
+                    "422": {
+                        "description": "INVALID_GROUP_NAME | GROUP_FULL",
+                        "schema": {
+                            "$ref": "#/definitions/response.ErrorResponse"
+                        }
+                    }
+                }
+            }
+        },
+        "/groups/unread": {
+            "get": {
+                "security": [
+                    {
+                        "BearerAuth": []
+                    }
+                ],
+                "produces": [
+                    "application/json"
+                ],
+                "tags": [
+                    "21. Group chats"
+                ],
+                "summary": "Unread group messages (badge)",
+                "responses": {
+                    "200": {
+                        "description": "OK",
+                        "schema": {
+                            "allOf": [
+                                {
+                                    "$ref": "#/definitions/response.Body"
+                                },
+                                {
+                                    "type": "object",
+                                    "properties": {
+                                        "data": {
+                                            "$ref": "#/definitions/dto.GroupUnread"
+                                        }
+                                    }
+                                }
+                            ]
+                        }
+                    }
+                }
+            }
+        },
+        "/groups/{id}": {
+            "get": {
+                "security": [
+                    {
+                        "BearerAuth": []
+                    }
+                ],
+                "description": "Members carry role, online status and `last_read_at` (\"seen by\"). Non-members get 404.",
+                "produces": [
+                    "application/json"
+                ],
+                "tags": [
+                    "21. Group chats"
+                ],
+                "summary": "A group with its members",
+                "parameters": [
+                    {
+                        "type": "string",
+                        "format": "uuid",
+                        "description": "Group ID",
+                        "name": "id",
+                        "in": "path",
+                        "required": true
+                    }
+                ],
+                "responses": {
+                    "200": {
+                        "description": "OK",
+                        "schema": {
+                            "allOf": [
+                                {
+                                    "$ref": "#/definitions/response.Body"
+                                },
+                                {
+                                    "type": "object",
+                                    "properties": {
+                                        "data": {
+                                            "$ref": "#/definitions/dto.GroupDetail"
+                                        }
+                                    }
+                                }
+                            ]
+                        }
+                    },
+                    "404": {
+                        "description": "GROUP_NOT_FOUND",
+                        "schema": {
+                            "$ref": "#/definitions/response.ErrorResponse"
+                        }
+                    }
+                }
+            },
+            "delete": {
+                "security": [
+                    {
+                        "BearerAuth": []
+                    }
+                ],
+                "description": "Removes the group and its history for everyone; members receive `group:removed`.",
+                "produces": [
+                    "application/json"
+                ],
+                "tags": [
+                    "21. Group chats"
+                ],
+                "summary": "Delete the group (owner)",
+                "parameters": [
+                    {
+                        "type": "string",
+                        "format": "uuid",
+                        "description": "Group ID",
+                        "name": "id",
+                        "in": "path",
+                        "required": true
+                    }
+                ],
+                "responses": {
+                    "200": {
+                        "description": "OK",
+                        "schema": {
+                            "$ref": "#/definitions/response.Body"
+                        }
+                    },
+                    "403": {
+                        "description": "GROUP_OWNER_ONLY",
+                        "schema": {
+                            "$ref": "#/definitions/response.ErrorResponse"
+                        }
+                    }
+                }
+            },
+            "patch": {
+                "security": [
+                    {
+                        "BearerAuth": []
+                    }
+                ],
+                "consumes": [
+                    "application/json"
+                ],
+                "produces": [
+                    "application/json"
+                ],
+                "tags": [
+                    "21. Group chats"
+                ],
+                "summary": "Rename the group (admins)",
+                "parameters": [
+                    {
+                        "type": "string",
+                        "format": "uuid",
+                        "description": "Group ID",
+                        "name": "id",
+                        "in": "path",
+                        "required": true
+                    },
+                    {
+                        "description": "New name",
+                        "name": "body",
+                        "in": "body",
+                        "required": true,
+                        "schema": {
+                            "$ref": "#/definitions/dto.GroupUpdateRequest"
+                        }
+                    }
+                ],
+                "responses": {
+                    "200": {
+                        "description": "OK",
+                        "schema": {
+                            "allOf": [
+                                {
+                                    "$ref": "#/definitions/response.Body"
+                                },
+                                {
+                                    "type": "object",
+                                    "properties": {
+                                        "data": {
+                                            "$ref": "#/definitions/dto.GroupDetail"
+                                        }
+                                    }
+                                }
+                            ]
+                        }
+                    },
+                    "403": {
+                        "description": "GROUP_ADMIN_ONLY",
+                        "schema": {
+                            "$ref": "#/definitions/response.ErrorResponse"
+                        }
+                    }
+                }
+            }
+        },
+        "/groups/{id}/leave": {
+            "post": {
+                "security": [
+                    {
+                        "BearerAuth": []
+                    }
+                ],
+                "description": "If the owner leaves, the longest-standing admin (else member) becomes owner. The last one out deletes it.",
+                "produces": [
+                    "application/json"
+                ],
+                "tags": [
+                    "21. Group chats"
+                ],
+                "summary": "Leave the group",
+                "parameters": [
+                    {
+                        "type": "string",
+                        "format": "uuid",
+                        "description": "Group ID",
+                        "name": "id",
+                        "in": "path",
+                        "required": true
+                    }
+                ],
+                "responses": {
+                    "200": {
+                        "description": "OK",
+                        "schema": {
+                            "$ref": "#/definitions/response.Body"
+                        }
+                    }
+                }
+            }
+        },
+        "/groups/{id}/members": {
+            "post": {
+                "security": [
+                    {
+                        "BearerAuth": []
+                    }
+                ],
+                "description": "Up to 50 per request, 200 members in all. Same role as the group only; existing members are skipped.",
+                "consumes": [
+                    "application/json"
+                ],
+                "produces": [
+                    "application/json"
+                ],
+                "tags": [
+                    "21. Group chats"
+                ],
+                "summary": "Add members (admins)",
+                "parameters": [
+                    {
+                        "type": "string",
+                        "format": "uuid",
+                        "description": "Group ID",
+                        "name": "id",
+                        "in": "path",
+                        "required": true
+                    },
+                    {
+                        "description": "People",
+                        "name": "body",
+                        "in": "body",
+                        "required": true,
+                        "schema": {
+                            "$ref": "#/definitions/dto.GroupAddMembersRequest"
+                        }
+                    }
+                ],
+                "responses": {
+                    "200": {
+                        "description": "OK",
+                        "schema": {
+                            "allOf": [
+                                {
+                                    "$ref": "#/definitions/response.Body"
+                                },
+                                {
+                                    "type": "object",
+                                    "properties": {
+                                        "data": {
+                                            "$ref": "#/definitions/dto.GroupDetail"
+                                        }
+                                    }
+                                }
+                            ]
+                        }
+                    },
+                    "422": {
+                        "description": "GROUP_FULL | NO_VALID_PEOPLE",
+                        "schema": {
+                            "$ref": "#/definitions/response.ErrorResponse"
+                        }
+                    }
+                }
+            }
+        },
+        "/groups/{id}/members/{userId}": {
+            "delete": {
+                "security": [
+                    {
+                        "BearerAuth": []
+                    }
+                ],
+                "description": "Only the owner removes an admin; the owner can't be removed. Use /leave for yourself.",
+                "produces": [
+                    "application/json"
+                ],
+                "tags": [
+                    "21. Group chats"
+                ],
+                "summary": "Remove a member (admins)",
+                "parameters": [
+                    {
+                        "type": "string",
+                        "format": "uuid",
+                        "description": "Group ID",
+                        "name": "id",
+                        "in": "path",
+                        "required": true
+                    },
+                    {
+                        "type": "string",
+                        "format": "uuid",
+                        "description": "Member user ID",
+                        "name": "userId",
+                        "in": "path",
+                        "required": true
+                    }
+                ],
+                "responses": {
+                    "200": {
+                        "description": "OK",
+                        "schema": {
+                            "allOf": [
+                                {
+                                    "$ref": "#/definitions/response.Body"
+                                },
+                                {
+                                    "type": "object",
+                                    "properties": {
+                                        "data": {
+                                            "$ref": "#/definitions/dto.GroupDetail"
+                                        }
+                                    }
+                                }
+                            ]
+                        }
+                    },
+                    "403": {
+                        "description": "GROUP_ADMIN_ONLY | OWNER_PROTECTED | ADMIN_PROTECTED",
+                        "schema": {
+                            "$ref": "#/definitions/response.ErrorResponse"
+                        }
+                    }
+                }
+            },
+            "patch": {
+                "security": [
+                    {
+                        "BearerAuth": []
+                    }
+                ],
+                "description": "Admins promote members; only the owner demotes an admin.",
+                "consumes": [
+                    "application/json"
+                ],
+                "produces": [
+                    "application/json"
+                ],
+                "tags": [
+                    "21. Group chats"
+                ],
+                "summary": "Make admin / remove admin",
+                "parameters": [
+                    {
+                        "type": "string",
+                        "format": "uuid",
+                        "description": "Group ID",
+                        "name": "id",
+                        "in": "path",
+                        "required": true
+                    },
+                    {
+                        "type": "string",
+                        "format": "uuid",
+                        "description": "Member user ID",
+                        "name": "userId",
+                        "in": "path",
+                        "required": true
+                    },
+                    {
+                        "description": "Role",
+                        "name": "body",
+                        "in": "body",
+                        "required": true,
+                        "schema": {
+                            "$ref": "#/definitions/dto.GroupRoleRequest"
+                        }
+                    }
+                ],
+                "responses": {
+                    "200": {
+                        "description": "OK",
+                        "schema": {
+                            "allOf": [
+                                {
+                                    "$ref": "#/definitions/response.Body"
+                                },
+                                {
+                                    "type": "object",
+                                    "properties": {
+                                        "data": {
+                                            "$ref": "#/definitions/dto.GroupDetail"
+                                        }
+                                    }
+                                }
+                            ]
+                        }
+                    }
+                }
+            }
+        },
+        "/groups/{id}/messages": {
+            "get": {
+                "security": [
+                    {
+                        "BearerAuth": []
+                    }
+                ],
+                "description": "Oldest → newest. Without `before` it is the newest page and marks the group read.",
+                "produces": [
+                    "application/json"
+                ],
+                "tags": [
+                    "21. Group chats"
+                ],
+                "summary": "Group messages",
+                "parameters": [
+                    {
+                        "type": "string",
+                        "format": "uuid",
+                        "description": "Group ID",
+                        "name": "id",
+                        "in": "path",
+                        "required": true
+                    },
+                    {
+                        "maxLength": 40,
+                        "type": "string",
+                        "example": "2026-12-03T10:00:00Z",
+                        "name": "before",
+                        "in": "query"
+                    },
+                    {
+                        "maximum": 100,
+                        "minimum": 1,
+                        "type": "integer",
+                        "example": 50,
+                        "name": "limit",
+                        "in": "query"
+                    }
+                ],
+                "responses": {
+                    "200": {
+                        "description": "OK",
+                        "schema": {
+                            "allOf": [
+                                {
+                                    "$ref": "#/definitions/response.Body"
+                                },
+                                {
+                                    "type": "object",
+                                    "properties": {
+                                        "data": {
+                                            "type": "array",
+                                            "items": {
+                                                "$ref": "#/definitions/dto.GroupMessage"
+                                            }
+                                        }
+                                    }
+                                }
+                            ]
+                        }
+                    }
+                }
+            },
+            "post": {
+                "security": [
+                    {
+                        "BearerAuth": []
+                    }
+                ],
+                "description": "Plain text only (no HTML / script). Idempotent by `client_id`. Members receive `group:new`.",
+                "consumes": [
+                    "application/json"
+                ],
+                "produces": [
+                    "application/json"
+                ],
+                "tags": [
+                    "21. Group chats"
+                ],
+                "summary": "Send a group message",
+                "parameters": [
+                    {
+                        "type": "string",
+                        "format": "uuid",
+                        "description": "Group ID",
+                        "name": "id",
+                        "in": "path",
+                        "required": true
+                    },
+                    {
+                        "description": "Message",
+                        "name": "body",
+                        "in": "body",
+                        "required": true,
+                        "schema": {
+                            "$ref": "#/definitions/dto.GroupSendRequest"
+                        }
+                    }
+                ],
+                "responses": {
+                    "201": {
+                        "description": "Created",
+                        "schema": {
+                            "allOf": [
+                                {
+                                    "$ref": "#/definitions/response.Body"
+                                },
+                                {
+                                    "type": "object",
+                                    "properties": {
+                                        "data": {
+                                            "$ref": "#/definitions/dto.GroupMessage"
+                                        }
+                                    }
+                                }
+                            ]
+                        }
+                    },
+                    "404": {
+                        "description": "GROUP_NOT_FOUND (not a member)",
+                        "schema": {
+                            "$ref": "#/definitions/response.ErrorResponse"
+                        }
+                    }
+                }
+            }
+        },
+        "/groups/{id}/messages/{messageId}": {
+            "delete": {
+                "security": [
+                    {
+                        "BearerAuth": []
+                    }
+                ],
+                "description": "The author removes their own; admins remove anyone's. The bubble stays as \"message removed\".",
+                "produces": [
+                    "application/json"
+                ],
+                "tags": [
+                    "21. Group chats"
+                ],
+                "summary": "Remove a message",
+                "parameters": [
+                    {
+                        "type": "string",
+                        "format": "uuid",
+                        "description": "Group ID",
+                        "name": "id",
+                        "in": "path",
+                        "required": true
+                    },
+                    {
+                        "type": "string",
+                        "format": "uuid",
+                        "description": "Message ID",
+                        "name": "messageId",
+                        "in": "path",
+                        "required": true
+                    }
+                ],
+                "responses": {
+                    "200": {
+                        "description": "OK",
+                        "schema": {
+                            "allOf": [
+                                {
+                                    "$ref": "#/definitions/response.Body"
+                                },
+                                {
+                                    "type": "object",
+                                    "properties": {
+                                        "data": {
+                                            "$ref": "#/definitions/dto.GroupMessage"
+                                        }
+                                    }
+                                }
+                            ]
+                        }
+                    }
+                }
+            },
+            "patch": {
+                "security": [
+                    {
+                        "BearerAuth": []
+                    }
+                ],
+                "consumes": [
+                    "application/json"
+                ],
+                "produces": [
+                    "application/json"
+                ],
+                "tags": [
+                    "21. Group chats"
+                ],
+                "summary": "Edit my message (15 minutes)",
+                "parameters": [
+                    {
+                        "type": "string",
+                        "format": "uuid",
+                        "description": "Group ID",
+                        "name": "id",
+                        "in": "path",
+                        "required": true
+                    },
+                    {
+                        "type": "string",
+                        "format": "uuid",
+                        "description": "Message ID",
+                        "name": "messageId",
+                        "in": "path",
+                        "required": true
+                    },
+                    {
+                        "description": "New text",
+                        "name": "body",
+                        "in": "body",
+                        "required": true,
+                        "schema": {
+                            "$ref": "#/definitions/dto.GroupEditRequest"
+                        }
+                    }
+                ],
+                "responses": {
+                    "200": {
+                        "description": "OK",
+                        "schema": {
+                            "allOf": [
+                                {
+                                    "$ref": "#/definitions/response.Body"
+                                },
+                                {
+                                    "type": "object",
+                                    "properties": {
+                                        "data": {
+                                            "$ref": "#/definitions/dto.GroupMessage"
+                                        }
+                                    }
+                                }
+                            ]
+                        }
+                    }
+                }
+            }
+        },
+        "/groups/{id}/messages/{messageId}/pin": {
+            "put": {
+                "security": [
+                    {
+                        "BearerAuth": []
+                    }
+                ],
+                "produces": [
+                    "application/json"
+                ],
+                "tags": [
+                    "21. Group chats"
+                ],
+                "summary": "Pin a message (admins, up to 20)",
+                "parameters": [
+                    {
+                        "type": "string",
+                        "format": "uuid",
+                        "description": "Group ID",
+                        "name": "id",
+                        "in": "path",
+                        "required": true
+                    },
+                    {
+                        "type": "string",
+                        "format": "uuid",
+                        "description": "Message ID",
+                        "name": "messageId",
+                        "in": "path",
+                        "required": true
+                    }
+                ],
+                "responses": {
+                    "200": {
+                        "description": "OK",
+                        "schema": {
+                            "allOf": [
+                                {
+                                    "$ref": "#/definitions/response.Body"
+                                },
+                                {
+                                    "type": "object",
+                                    "properties": {
+                                        "data": {
+                                            "$ref": "#/definitions/dto.GroupMessage"
+                                        }
+                                    }
+                                }
+                            ]
+                        }
+                    },
+                    "422": {
+                        "description": "TOO_MANY_PINS",
+                        "schema": {
+                            "$ref": "#/definitions/response.ErrorResponse"
+                        }
+                    }
+                }
+            },
+            "delete": {
+                "security": [
+                    {
+                        "BearerAuth": []
+                    }
+                ],
+                "produces": [
+                    "application/json"
+                ],
+                "tags": [
+                    "21. Group chats"
+                ],
+                "summary": "Unpin a message (admins)",
+                "parameters": [
+                    {
+                        "type": "string",
+                        "format": "uuid",
+                        "description": "Group ID",
+                        "name": "id",
+                        "in": "path",
+                        "required": true
+                    },
+                    {
+                        "type": "string",
+                        "format": "uuid",
+                        "description": "Message ID",
+                        "name": "messageId",
+                        "in": "path",
+                        "required": true
+                    }
+                ],
+                "responses": {
+                    "200": {
+                        "description": "OK",
+                        "schema": {
+                            "allOf": [
+                                {
+                                    "$ref": "#/definitions/response.Body"
+                                },
+                                {
+                                    "type": "object",
+                                    "properties": {
+                                        "data": {
+                                            "$ref": "#/definitions/dto.GroupMessage"
+                                        }
+                                    }
+                                }
+                            ]
+                        }
+                    }
+                }
+            }
+        },
+        "/groups/{id}/messages/{messageId}/reaction": {
+            "put": {
+                "security": [
+                    {
+                        "BearerAuth": []
+                    }
+                ],
+                "description": "One emoji per member per message: 👍 ❤️ 😂 😮 😢 🙏 (anything else → 422 INVALID_REACTION).\nReacting again replaces mine. Every member receives `group:reaction` with the full list.",
+                "consumes": [
+                    "application/json"
+                ],
+                "produces": [
+                    "application/json"
+                ],
+                "tags": [
+                    "21. Group chats"
+                ],
+                "summary": "React to a group message",
+                "parameters": [
+                    {
+                        "type": "string",
+                        "format": "uuid",
+                        "description": "Group ID",
+                        "name": "id",
+                        "in": "path",
+                        "required": true
+                    },
+                    {
+                        "type": "string",
+                        "format": "uuid",
+                        "description": "Message ID",
+                        "name": "messageId",
+                        "in": "path",
+                        "required": true
+                    },
+                    {
+                        "description": "Emoji",
+                        "name": "body",
+                        "in": "body",
+                        "required": true,
+                        "schema": {
+                            "$ref": "#/definitions/dto.GroupReactRequest"
+                        }
+                    }
+                ],
+                "responses": {
+                    "200": {
+                        "description": "OK",
+                        "schema": {
+                            "allOf": [
+                                {
+                                    "$ref": "#/definitions/response.Body"
+                                },
+                                {
+                                    "type": "object",
+                                    "properties": {
+                                        "data": {
+                                            "$ref": "#/definitions/dto.GroupReactionUpdate"
+                                        }
+                                    }
+                                }
+                            ]
+                        }
+                    },
+                    "422": {
+                        "description": "INVALID_REACTION | MESSAGE_NOT_EDITABLE (removed / system)",
+                        "schema": {
+                            "$ref": "#/definitions/response.ErrorResponse"
+                        }
+                    }
+                }
+            },
+            "delete": {
+                "security": [
+                    {
+                        "BearerAuth": []
+                    }
+                ],
+                "produces": [
+                    "application/json"
+                ],
+                "tags": [
+                    "21. Group chats"
+                ],
+                "summary": "Remove my reaction from a group message",
+                "parameters": [
+                    {
+                        "type": "string",
+                        "format": "uuid",
+                        "description": "Group ID",
+                        "name": "id",
+                        "in": "path",
+                        "required": true
+                    },
+                    {
+                        "type": "string",
+                        "format": "uuid",
+                        "description": "Message ID",
+                        "name": "messageId",
+                        "in": "path",
+                        "required": true
+                    }
+                ],
+                "responses": {
+                    "200": {
+                        "description": "OK",
+                        "schema": {
+                            "allOf": [
+                                {
+                                    "$ref": "#/definitions/response.Body"
+                                },
+                                {
+                                    "type": "object",
+                                    "properties": {
+                                        "data": {
+                                            "$ref": "#/definitions/dto.GroupReactionUpdate"
+                                        }
+                                    }
+                                }
+                            ]
+                        }
+                    }
+                }
+            }
+        },
+        "/groups/{id}/mute": {
+            "put": {
+                "security": [
+                    {
+                        "BearerAuth": []
+                    }
+                ],
+                "consumes": [
+                    "application/json"
+                ],
+                "produces": [
+                    "application/json"
+                ],
+                "tags": [
+                    "21. Group chats"
+                ],
+                "summary": "Mute / unmute the group for me",
+                "parameters": [
+                    {
+                        "type": "string",
+                        "format": "uuid",
+                        "description": "Group ID",
+                        "name": "id",
+                        "in": "path",
+                        "required": true
+                    },
+                    {
+                        "description": "Muted?",
+                        "name": "body",
+                        "in": "body",
+                        "required": true,
+                        "schema": {
+                            "$ref": "#/definitions/dto.GroupMuteRequest"
+                        }
+                    }
+                ],
+                "responses": {
+                    "200": {
+                        "description": "OK",
+                        "schema": {
+                            "$ref": "#/definitions/response.Body"
+                        }
+                    }
+                }
+            }
+        },
+        "/groups/{id}/photo": {
+            "put": {
+                "security": [
+                    {
+                        "BearerAuth": []
+                    }
+                ],
+                "description": "multipart/form-data with field `photo`. JPEG, PNG or WEBP, max MAX_UPLOAD_SIZE_MB, min 100x100;\nthe type is detected from the content, not the name.",
+                "consumes": [
+                    "multipart/form-data"
+                ],
+                "produces": [
+                    "application/json"
+                ],
+                "tags": [
+                    "21. Group chats"
+                ],
+                "summary": "Set the group photo (admins)",
+                "parameters": [
+                    {
+                        "type": "string",
+                        "format": "uuid",
+                        "description": "Group ID",
+                        "name": "id",
+                        "in": "path",
+                        "required": true
+                    },
+                    {
+                        "type": "file",
+                        "description": "Image file",
+                        "name": "photo",
+                        "in": "formData",
+                        "required": true
+                    }
+                ],
+                "responses": {
+                    "200": {
+                        "description": "OK",
+                        "schema": {
+                            "allOf": [
+                                {
+                                    "$ref": "#/definitions/response.Body"
+                                },
+                                {
+                                    "type": "object",
+                                    "properties": {
+                                        "data": {
+                                            "$ref": "#/definitions/dto.GroupDetail"
+                                        }
+                                    }
+                                }
+                            ]
+                        }
+                    },
+                    "422": {
+                        "description": "INVALID_IMAGE",
+                        "schema": {
+                            "$ref": "#/definitions/response.ErrorResponse"
+                        }
+                    },
+                    "503": {
+                        "description": "UPLOAD_UNAVAILABLE",
+                        "schema": {
+                            "$ref": "#/definitions/response.ErrorResponse"
+                        }
+                    }
+                }
+            },
+            "delete": {
+                "security": [
+                    {
+                        "BearerAuth": []
+                    }
+                ],
+                "produces": [
+                    "application/json"
+                ],
+                "tags": [
+                    "21. Group chats"
+                ],
+                "summary": "Remove the group photo (admins)",
+                "parameters": [
+                    {
+                        "type": "string",
+                        "format": "uuid",
+                        "description": "Group ID",
+                        "name": "id",
+                        "in": "path",
+                        "required": true
+                    }
+                ],
+                "responses": {
+                    "200": {
+                        "description": "OK",
+                        "schema": {
+                            "allOf": [
+                                {
+                                    "$ref": "#/definitions/response.Body"
+                                },
+                                {
+                                    "type": "object",
+                                    "properties": {
+                                        "data": {
+                                            "$ref": "#/definitions/dto.GroupDetail"
+                                        }
+                                    }
+                                }
+                            ]
+                        }
+                    }
+                }
+            }
+        },
+        "/groups/{id}/pins": {
+            "get": {
+                "security": [
+                    {
+                        "BearerAuth": []
+                    }
+                ],
+                "produces": [
+                    "application/json"
+                ],
+                "tags": [
+                    "21. Group chats"
+                ],
+                "summary": "Pinned messages",
+                "parameters": [
+                    {
+                        "type": "string",
+                        "format": "uuid",
+                        "description": "Group ID",
+                        "name": "id",
+                        "in": "path",
+                        "required": true
+                    }
+                ],
+                "responses": {
+                    "200": {
+                        "description": "OK",
+                        "schema": {
+                            "allOf": [
+                                {
+                                    "$ref": "#/definitions/response.Body"
+                                },
+                                {
+                                    "type": "object",
+                                    "properties": {
+                                        "data": {
+                                            "type": "array",
+                                            "items": {
+                                                "$ref": "#/definitions/dto.GroupMessage"
+                                            }
+                                        }
+                                    }
+                                }
+                            ]
+                        }
+                    }
+                }
+            }
+        },
+        "/groups/{id}/read": {
+            "post": {
+                "security": [
+                    {
+                        "BearerAuth": []
+                    }
+                ],
+                "produces": [
+                    "application/json"
+                ],
+                "tags": [
+                    "21. Group chats"
+                ],
+                "summary": "Mark the group read",
+                "parameters": [
+                    {
+                        "type": "string",
+                        "format": "uuid",
+                        "description": "Group ID",
+                        "name": "id",
+                        "in": "path",
+                        "required": true
+                    }
+                ],
+                "responses": {
+                    "200": {
+                        "description": "OK",
+                        "schema": {
+                            "$ref": "#/definitions/response.Body"
+                        }
+                    }
+                }
+            }
+        },
+        "/groups/{id}/typing": {
+            "post": {
+                "security": [
+                    {
+                        "BearerAuth": []
+                    }
+                ],
+                "produces": [
+                    "application/json"
+                ],
+                "tags": [
+                    "21. Group chats"
+                ],
+                "summary": "I'm typing (live `group:typing` to the others)",
+                "parameters": [
+                    {
+                        "type": "string",
+                        "format": "uuid",
+                        "description": "Group ID",
+                        "name": "id",
+                        "in": "path",
+                        "required": true
+                    }
+                ],
+                "responses": {
+                    "200": {
+                        "description": "OK",
+                        "schema": {
+                            "$ref": "#/definitions/response.Body"
                         }
                     }
                 }
@@ -9873,7 +11221,7 @@
                         "BearerAuth": []
                     }
                 ],
-                "description": "Used by chat headers (direct and booking chat). Guides are public; a traveller's profile is\nvisible only to people they chat or have a booking with (others get 404). Includes @username,\nlive presence and travel stats — never contact details, date of birth or gender.",
+                "description": "Used by chat headers (direct and booking chat). Guides are public; a traveller's profile is\nvisible to people they chat or have a booking with. Another traveller who has not chatted with\nthem yet (new chat found by @username) gets only the basic card: name, photo, @username, presence.\nAnyone else gets 404. Never contact details, date of birth or gender.",
                 "produces": [
                     "application/json"
                 ],
@@ -10013,6 +11361,61 @@
                                     "properties": {
                                         "data": {
                                             "$ref": "#/definitions/dto.ReviewList"
+                                        }
+                                    }
+                                }
+                            ]
+                        }
+                    }
+                }
+            }
+        },
+        "/reviews/latest": {
+            "get": {
+                "description": "The 20 newest visible reviews that have a comment — kind=guide (tours) or kind=hotel (stays).\nThe reviewer id is not exposed.",
+                "produces": [
+                    "application/json"
+                ],
+                "tags": [
+                    "17. Reviews"
+                ],
+                "summary": "Newest traveller reviews (home page)",
+                "parameters": [
+                    {
+                        "enum": [
+                            "guide",
+                            "hotel"
+                        ],
+                        "type": "string",
+                        "example": "guide",
+                        "name": "kind",
+                        "in": "query"
+                    },
+                    {
+                        "maximum": 20,
+                        "minimum": 1,
+                        "type": "integer",
+                        "example": 20,
+                        "name": "limit",
+                        "in": "query"
+                    }
+                ],
+                "responses": {
+                    "200": {
+                        "description": "OK",
+                        "schema": {
+                            "allOf": [
+                                {
+                                    "$ref": "#/definitions/response.Body"
+                                },
+                                {
+                                    "type": "object",
+                                    "properties": {
+                                        "data": {
+                                            "type": "array",
+                                            "items": {
+                                                "$ref": "#/definitions/dto.Highlight"
+                                            }
                                         }
                                     }
                                 }
@@ -11796,6 +13199,56 @@
                 }
             }
         },
+        "dto.AdminUserOverview": {
+            "type": "object",
+            "properties": {
+                "events": {
+                    "type": "array",
+                    "items": {
+                        "$ref": "#/definitions/dto.OverviewEvent"
+                    }
+                },
+                "hotel_bookings": {
+                    "type": "array",
+                    "items": {
+                        "$ref": "#/definitions/dto.OverviewHotelBooking"
+                    }
+                },
+                "reports_against": {
+                    "type": "array",
+                    "items": {
+                        "$ref": "#/definitions/dto.OverviewReport"
+                    }
+                },
+                "reviews": {
+                    "type": "array",
+                    "items": {
+                        "$ref": "#/definitions/dto.OverviewReview"
+                    }
+                },
+                "sessions": {
+                    "type": "array",
+                    "items": {
+                        "$ref": "#/definitions/dto.OverviewSession"
+                    }
+                },
+                "stats": {
+                    "$ref": "#/definitions/dto.OverviewStats"
+                },
+                "tour_bookings": {
+                    "type": "array",
+                    "items": {
+                        "$ref": "#/definitions/dto.OverviewBooking"
+                    }
+                },
+                "withdrawals": {
+                    "type": "array",
+                    "items": {
+                        "$ref": "#/definitions/dto.OverviewWithdrawal"
+                    }
+                }
+            }
+        },
         "dto.AdminUserPage": {
             "type": "object",
             "properties": {
@@ -12631,7 +14084,7 @@
             "type": "object",
             "properties": {
                 "as": {
-                    "description": "My side of the conversation.",
+                    "description": "My role in the conversation (both sides share it in a peer chat).",
                     "type": "string",
                     "enum": [
                         "traveller",
@@ -12659,6 +14112,15 @@
                 "id": {
                     "type": "string",
                     "example": "0193a0c4-9f7e-7c2a-a1d3-5f2b9c8e4d11"
+                },
+                "kind": {
+                    "description": "Peer chat kind: \"user\" (traveller ↔ traveller) or \"guide\" (guide ↔ guide).",
+                    "type": "string",
+                    "enum": [
+                        "user",
+                        "guide"
+                    ],
+                    "example": "user"
                 },
                 "last_message": {
                     "$ref": "#/definitions/dto.LastMessage"
@@ -12714,6 +14176,7 @@
                     "example": 4
                 },
                 "note": {
+                    "description": "Note: plain text only (HTML / script markup is rejected with rule \"safe_text\").",
                     "type": "string",
                     "maxLength": 1000,
                     "example": "Two kids in the group, we are vegetarian."
@@ -13879,6 +15342,443 @@
                 }
             }
         },
+        "dto.Group": {
+            "type": "object",
+            "properties": {
+                "created_at": {
+                    "type": "string"
+                },
+                "id": {
+                    "type": "string"
+                },
+                "kind": {
+                    "type": "string",
+                    "enum": [
+                        "user",
+                        "guide"
+                    ],
+                    "example": "user"
+                },
+                "last_message": {
+                    "$ref": "#/definitions/dto.GroupLastMessage"
+                },
+                "member_count": {
+                    "type": "integer",
+                    "example": 10
+                },
+                "muted": {
+                    "type": "boolean"
+                },
+                "my_role": {
+                    "type": "string",
+                    "enum": [
+                        "owner",
+                        "admin",
+                        "member"
+                    ],
+                    "example": "admin"
+                },
+                "name": {
+                    "type": "string",
+                    "example": "Sajek trip — Dec 2026"
+                },
+                "photo_url": {
+                    "type": "string"
+                },
+                "unread": {
+                    "type": "integer",
+                    "example": 3
+                }
+            }
+        },
+        "dto.GroupAddMembersRequest": {
+            "type": "object",
+            "required": [
+                "user_ids"
+            ],
+            "properties": {
+                "user_ids": {
+                    "type": "array",
+                    "maxItems": 50,
+                    "minItems": 1,
+                    "items": {
+                        "type": "string"
+                    }
+                }
+            }
+        },
+        "dto.GroupCreateRequest": {
+            "type": "object",
+            "required": [
+                "name"
+            ],
+            "properties": {
+                "member_ids": {
+                    "type": "array",
+                    "maxItems": 199,
+                    "items": {
+                        "type": "string"
+                    },
+                    "example": [
+                        "01a21327-c3d7-7c01-b22a-c3a8758945b0"
+                    ]
+                },
+                "name": {
+                    "type": "string",
+                    "maxLength": 80,
+                    "minLength": 1,
+                    "example": "Sajek trip — Dec 2026"
+                }
+            }
+        },
+        "dto.GroupDetail": {
+            "type": "object",
+            "properties": {
+                "created_at": {
+                    "type": "string"
+                },
+                "id": {
+                    "type": "string"
+                },
+                "kind": {
+                    "type": "string",
+                    "enum": [
+                        "user",
+                        "guide"
+                    ],
+                    "example": "user"
+                },
+                "last_message": {
+                    "$ref": "#/definitions/dto.GroupLastMessage"
+                },
+                "member_count": {
+                    "type": "integer",
+                    "example": 10
+                },
+                "members": {
+                    "type": "array",
+                    "items": {
+                        "$ref": "#/definitions/dto.GroupMember"
+                    }
+                },
+                "muted": {
+                    "type": "boolean"
+                },
+                "my_role": {
+                    "type": "string",
+                    "enum": [
+                        "owner",
+                        "admin",
+                        "member"
+                    ],
+                    "example": "admin"
+                },
+                "name": {
+                    "type": "string",
+                    "example": "Sajek trip — Dec 2026"
+                },
+                "photo_url": {
+                    "type": "string"
+                },
+                "unread": {
+                    "type": "integer",
+                    "example": 3
+                }
+            }
+        },
+        "dto.GroupEditRequest": {
+            "type": "object",
+            "required": [
+                "body"
+            ],
+            "properties": {
+                "body": {
+                    "type": "string",
+                    "maxLength": 2000,
+                    "minLength": 1
+                }
+            }
+        },
+        "dto.GroupLastMessage": {
+            "type": "object",
+            "properties": {
+                "body": {
+                    "type": "string"
+                },
+                "created_at": {
+                    "type": "string"
+                },
+                "kind": {
+                    "type": "string",
+                    "enum": [
+                        "text",
+                        "system"
+                    ]
+                },
+                "mine": {
+                    "type": "boolean"
+                },
+                "sender_name": {
+                    "type": "string"
+                }
+            }
+        },
+        "dto.GroupMember": {
+            "type": "object",
+            "properties": {
+                "avatar_url": {
+                    "type": "string"
+                },
+                "full_name": {
+                    "type": "string",
+                    "example": "Rasel Khan"
+                },
+                "id": {
+                    "type": "string"
+                },
+                "joined_at": {
+                    "type": "string"
+                },
+                "last_read_at": {
+                    "description": "When they last read the group (drives \"Seen by\" on the latest messages).",
+                    "type": "string"
+                },
+                "last_seen_at": {
+                    "type": "string"
+                },
+                "online": {
+                    "type": "boolean",
+                    "example": true
+                },
+                "role": {
+                    "type": "string",
+                    "enum": [
+                        "owner",
+                        "admin",
+                        "member"
+                    ],
+                    "example": "member"
+                },
+                "username": {
+                    "type": "string",
+                    "example": "raselkhan"
+                }
+            }
+        },
+        "dto.GroupMessage": {
+            "type": "object",
+            "properties": {
+                "body": {
+                    "type": "string"
+                },
+                "client_id": {
+                    "description": "Only echoed to the sender (matches the optimistic bubble).",
+                    "type": "string"
+                },
+                "created_at": {
+                    "type": "string"
+                },
+                "deleted": {
+                    "description": "unsent: body is empty",
+                    "type": "boolean"
+                },
+                "edited_at": {
+                    "type": "string"
+                },
+                "group_id": {
+                    "type": "string"
+                },
+                "id": {
+                    "type": "string"
+                },
+                "kind": {
+                    "type": "string",
+                    "enum": [
+                        "text",
+                        "system"
+                    ]
+                },
+                "pinned_at": {
+                    "type": "string"
+                },
+                "pinned_by": {
+                    "type": "string"
+                },
+                "reactions": {
+                    "description": "Emoji reactions, oldest first (one per member).",
+                    "type": "array",
+                    "items": {
+                        "$ref": "#/definitions/dto.GroupReaction"
+                    }
+                },
+                "sender": {
+                    "$ref": "#/definitions/dto.GroupPerson"
+                },
+                "sender_id": {
+                    "type": "string"
+                }
+            }
+        },
+        "dto.GroupMuteRequest": {
+            "type": "object",
+            "properties": {
+                "muted": {
+                    "type": "boolean",
+                    "example": true
+                }
+            }
+        },
+        "dto.GroupPage": {
+            "type": "object",
+            "properties": {
+                "items": {
+                    "type": "array",
+                    "items": {
+                        "$ref": "#/definitions/dto.Group"
+                    }
+                },
+                "meta": {
+                    "$ref": "#/definitions/response.PageMeta"
+                }
+            }
+        },
+        "dto.GroupPerson": {
+            "type": "object",
+            "properties": {
+                "avatar_url": {
+                    "type": "string"
+                },
+                "full_name": {
+                    "type": "string",
+                    "example": "Rasel Khan"
+                },
+                "id": {
+                    "type": "string"
+                },
+                "last_seen_at": {
+                    "type": "string"
+                },
+                "online": {
+                    "type": "boolean",
+                    "example": true
+                },
+                "username": {
+                    "type": "string",
+                    "example": "raselkhan"
+                }
+            }
+        },
+        "dto.GroupReactRequest": {
+            "type": "object",
+            "required": [
+                "emoji"
+            ],
+            "properties": {
+                "emoji": {
+                    "type": "string",
+                    "maxLength": 16,
+                    "example": "👍"
+                }
+            }
+        },
+        "dto.GroupReaction": {
+            "type": "object",
+            "properties": {
+                "emoji": {
+                    "type": "string",
+                    "example": "❤️"
+                },
+                "full_name": {
+                    "type": "string",
+                    "example": "Karim Uddin"
+                },
+                "user_id": {
+                    "type": "string"
+                }
+            }
+        },
+        "dto.GroupReactionUpdate": {
+            "type": "object",
+            "properties": {
+                "group_id": {
+                    "type": "string"
+                },
+                "message_id": {
+                    "type": "string"
+                },
+                "reactions": {
+                    "type": "array",
+                    "items": {
+                        "$ref": "#/definitions/dto.GroupReaction"
+                    }
+                }
+            }
+        },
+        "dto.GroupRoleRequest": {
+            "type": "object",
+            "required": [
+                "role"
+            ],
+            "properties": {
+                "role": {
+                    "type": "string",
+                    "enum": [
+                        "admin",
+                        "member"
+                    ],
+                    "example": "admin"
+                }
+            }
+        },
+        "dto.GroupSendRequest": {
+            "type": "object",
+            "required": [
+                "body"
+            ],
+            "properties": {
+                "body": {
+                    "type": "string",
+                    "maxLength": 2000,
+                    "minLength": 1,
+                    "example": "Bus tickets are booked for Friday 10 pm!"
+                },
+                "client_id": {
+                    "description": "Idempotency key generated by the client: re-sending the same key returns the stored message.",
+                    "type": "string",
+                    "example": "5b1c6c2e-8a0e-4b8e-9c55-0b7d3f1a2c44"
+                }
+            }
+        },
+        "dto.GroupUnread": {
+            "type": "object",
+            "properties": {
+                "groups": {
+                    "type": "object",
+                    "additionalProperties": {
+                        "type": "integer",
+                        "format": "int64"
+                    }
+                },
+                "total": {
+                    "type": "integer",
+                    "example": 7
+                }
+            }
+        },
+        "dto.GroupUpdateRequest": {
+            "type": "object",
+            "required": [
+                "name"
+            ],
+            "properties": {
+                "name": {
+                    "type": "string",
+                    "maxLength": 80,
+                    "minLength": 1,
+                    "example": "Sajek trip — final plan"
+                }
+            }
+        },
         "dto.GuideOptionsResponse": {
             "type": "object",
             "properties": {
@@ -14111,6 +16011,66 @@
                     "description": "% of travellers' conversations answered (last 90 days); null when there is no data yet.",
                     "type": "integer",
                     "example": 100
+                }
+            }
+        },
+        "dto.Highlight": {
+            "type": "object",
+            "properties": {
+                "author": {
+                    "$ref": "#/definitions/dto.Author"
+                },
+                "comment": {
+                    "type": "string"
+                },
+                "created_at": {
+                    "type": "string"
+                },
+                "id": {
+                    "type": "string"
+                },
+                "item_id": {
+                    "type": "string"
+                },
+                "item_title": {
+                    "type": "string",
+                    "example": "Full-day Sundarbans boat safari"
+                },
+                "kind": {
+                    "type": "string",
+                    "example": "guide"
+                },
+                "photo": {
+                    "type": "string"
+                },
+                "place": {
+                    "type": "string",
+                    "example": "Sundarbans"
+                },
+                "rating": {
+                    "type": "number",
+                    "example": 4.5
+                },
+                "subject": {
+                    "type": "object",
+                    "properties": {
+                        "id": {
+                            "type": "string"
+                        },
+                        "image": {
+                            "type": "string"
+                        },
+                        "name": {
+                            "type": "string",
+                            "example": "Rahim Uddin"
+                        },
+                        "slug": {
+                            "type": "string"
+                        }
+                    }
+                },
+                "title": {
+                    "type": "string"
                 }
             }
         },
@@ -14635,6 +16595,335 @@
                 }
             }
         },
+        "dto.OverviewBooking": {
+            "type": "object",
+            "properties": {
+                "as": {
+                    "description": "traveller | guide",
+                    "type": "string"
+                },
+                "code": {
+                    "type": "string"
+                },
+                "created_at": {
+                    "type": "string"
+                },
+                "currency": {
+                    "type": "string"
+                },
+                "gig_title": {
+                    "type": "string"
+                },
+                "id": {
+                    "type": "string"
+                },
+                "other_id": {
+                    "type": "string"
+                },
+                "other_name": {
+                    "type": "string"
+                },
+                "payment_status": {
+                    "type": "string"
+                },
+                "status": {
+                    "type": "string"
+                },
+                "total_amount": {
+                    "type": "integer"
+                },
+                "tour_date": {
+                    "type": "string"
+                }
+            }
+        },
+        "dto.OverviewEvent": {
+            "type": "object",
+            "properties": {
+                "actor_id": {
+                    "type": "string"
+                },
+                "actor_name": {
+                    "type": "string"
+                },
+                "created_at": {
+                    "type": "string"
+                },
+                "event": {
+                    "type": "string"
+                },
+                "ip": {
+                    "type": "string"
+                },
+                "user_agent": {
+                    "type": "string"
+                }
+            }
+        },
+        "dto.OverviewHotelBooking": {
+            "type": "object",
+            "properties": {
+                "check_in": {
+                    "type": "string"
+                },
+                "check_out": {
+                    "type": "string"
+                },
+                "code": {
+                    "type": "string"
+                },
+                "created_at": {
+                    "type": "string"
+                },
+                "currency": {
+                    "type": "string"
+                },
+                "hotel_name": {
+                    "type": "string"
+                },
+                "id": {
+                    "type": "string"
+                },
+                "payment_status": {
+                    "type": "string"
+                },
+                "room_name": {
+                    "type": "string"
+                },
+                "status": {
+                    "type": "string"
+                },
+                "total_amount": {
+                    "type": "integer"
+                }
+            }
+        },
+        "dto.OverviewReport": {
+            "type": "object",
+            "properties": {
+                "created_at": {
+                    "type": "string"
+                },
+                "id": {
+                    "type": "string"
+                },
+                "note": {
+                    "type": "string"
+                },
+                "reason": {
+                    "type": "string"
+                },
+                "reporter_id": {
+                    "type": "string"
+                },
+                "reporter_name": {
+                    "type": "string"
+                },
+                "status": {
+                    "type": "string"
+                }
+            }
+        },
+        "dto.OverviewReview": {
+            "type": "object",
+            "properties": {
+                "comment": {
+                    "type": "string"
+                },
+                "created_at": {
+                    "type": "string"
+                },
+                "id": {
+                    "type": "string"
+                },
+                "kind": {
+                    "type": "string"
+                },
+                "rating": {
+                    "type": "number"
+                },
+                "target": {
+                    "type": "string"
+                },
+                "visible": {
+                    "type": "boolean"
+                }
+            }
+        },
+        "dto.OverviewSession": {
+            "type": "object",
+            "properties": {
+                "created_at": {
+                    "type": "string"
+                },
+                "expires_at": {
+                    "type": "string"
+                },
+                "id": {
+                    "type": "string"
+                },
+                "ip": {
+                    "type": "string"
+                },
+                "last_used_at": {
+                    "type": "string"
+                },
+                "user_agent": {
+                    "type": "string"
+                }
+            }
+        },
+        "dto.OverviewStats": {
+            "type": "object",
+            "properties": {
+                "active_sessions": {
+                    "type": "integer"
+                },
+                "chats": {
+                    "description": "messages \u0026 safety",
+                    "type": "integer"
+                },
+                "commission_paid": {
+                    "description": "platform commission on those",
+                    "type": "integer"
+                },
+                "coupons_saved": {
+                    "type": "integer"
+                },
+                "coupons_used": {
+                    "type": "integer"
+                },
+                "gigs_active": {
+                    "type": "integer"
+                },
+                "gigs_total": {
+                    "type": "integer"
+                },
+                "guide_earned": {
+                    "description": "guide share of paid tours",
+                    "type": "integer"
+                },
+                "hotel_id": {
+                    "description": "as a hotel owner",
+                    "type": "string"
+                },
+                "hotel_name": {
+                    "type": "string"
+                },
+                "hotel_slug": {
+                    "type": "string"
+                },
+                "rating_avg": {
+                    "type": "number"
+                },
+                "reports_against": {
+                    "type": "integer"
+                },
+                "reports_filed": {
+                    "type": "integer"
+                },
+                "reviews_received": {
+                    "type": "integer"
+                },
+                "reviews_written": {
+                    "description": "tour + hotel reviews",
+                    "type": "integer"
+                },
+                "stays_active": {
+                    "description": "pending / confirmed / checked in",
+                    "type": "integer"
+                },
+                "stays_cancelled": {
+                    "description": "cancelled / rejected / expired",
+                    "type": "integer"
+                },
+                "stays_completed": {
+                    "type": "integer"
+                },
+                "stays_spent": {
+                    "type": "integer"
+                },
+                "stays_total": {
+                    "description": "as a traveller — hotel bookings",
+                    "type": "integer"
+                },
+                "tours_accepted": {
+                    "type": "integer"
+                },
+                "tours_cancelled": {
+                    "type": "integer"
+                },
+                "tours_completed": {
+                    "type": "integer"
+                },
+                "tours_pending": {
+                    "type": "integer"
+                },
+                "tours_total": {
+                    "description": "as a guide",
+                    "type": "integer"
+                },
+                "trips_accepted": {
+                    "type": "integer"
+                },
+                "trips_cancelled": {
+                    "description": "cancelled + rejected",
+                    "type": "integer"
+                },
+                "trips_completed": {
+                    "type": "integer"
+                },
+                "trips_paid": {
+                    "type": "integer"
+                },
+                "trips_pending": {
+                    "type": "integer"
+                },
+                "trips_spent": {
+                    "type": "integer"
+                },
+                "trips_total": {
+                    "description": "as a traveller — tour bookings",
+                    "type": "integer"
+                },
+                "unread_notifications": {
+                    "type": "integer"
+                },
+                "wallet_balance": {
+                    "description": "nil = no wallet",
+                    "type": "integer"
+                },
+                "withdrawals_pending": {
+                    "type": "integer"
+                },
+                "withdrawn": {
+                    "type": "integer"
+                }
+            }
+        },
+        "dto.OverviewWithdrawal": {
+            "type": "object",
+            "properties": {
+                "amount": {
+                    "type": "integer"
+                },
+                "code": {
+                    "type": "string"
+                },
+                "id": {
+                    "type": "string"
+                },
+                "method": {
+                    "type": "string"
+                },
+                "requested_at": {
+                    "type": "string"
+                },
+                "status": {
+                    "type": "string"
+                }
+            }
+        },
         "dto.PageMeta": {
             "type": "object",
             "properties": {
@@ -14938,6 +17227,17 @@
                 "last_seen_at": {
                     "type": "string"
                 },
+                "matched_by": {
+                    "description": "How this person was found: phone | email | username | name (the phone / e-mail is never returned).",
+                    "type": "string",
+                    "enum": [
+                        "phone",
+                        "email",
+                        "username",
+                        "name"
+                    ],
+                    "example": "username"
+                },
                 "online": {
                     "type": "boolean",
                     "example": true
@@ -15088,6 +17388,10 @@
         "dto.ProfileResponse": {
             "type": "object",
             "properties": {
+                "address": {
+                    "type": "string",
+                    "example": "House 12, Road 5, Gulshan-2, Dhaka, Bangladesh"
+                },
                 "avatar_url": {
                     "type": "string",
                     "example": "https://res.cloudinary.com/demo/image/upload/v1/avatar.jpg"
@@ -16564,6 +18868,13 @@
         "dto.UpdateProfileRequest": {
             "type": "object",
             "properties": {
+                "address": {
+                    "description": "Address: one line, e.g. \"House 12, Road 5, Gulshan-2, Dhaka, Bangladesh\". \"\" clears it.",
+                    "type": "string",
+                    "maxLength": 200,
+                    "minLength": 5,
+                    "example": "House 12, Road 5, Gulshan-2, Dhaka, Bangladesh"
+                },
                 "bio": {
                     "type": "string",
                     "maxLength": 500,

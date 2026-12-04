@@ -1,14 +1,18 @@
 // Package service holds the direct-message use cases.
 //
 // Rules:
-//   - only travellers (role user) start a conversation, with an active guide, never with themselves;
-//   - only the two participants read or write it (others get 404 — existence is not revealed);
-//   - every body is sanitised (control / bidi / zero-width characters removed) and, until the pair has
-//     an accepted booking, contact details are hidden (keeps payments on the platform, stops scams);
-//   - a traveller can send MaxUnanswered messages until the guide first replies (anti-spam);
+//   - direct messages are PEER chats: a traveller (role user) writes only to active travellers, a guide
+//     only to active guides, never to themselves. The role is taken from the verified token, never from
+//     the request, so it can't be spoofed;
+//   - a traveller and a guide talk ONLY in the booking chat (booking module), which opens once the
+//     booking is paid. Old traveller ↔ guide conversations (kind legacy) are hidden and closed;
+//   - only the two participants read or write a conversation (others get 404 — existence is not revealed);
+//   - every body is validated (safe_text: no HTML / script markup) and sanitised (control / bidi /
+//     zero-width characters removed); the web app renders it as plain text only;
+//   - whoever starts can send MaxUnanswered messages until the other side first replies (anti-spam);
 //   - sends are idempotent by client_id, so the browser's offline queue / retries never duplicate;
 //   - either side can block (nobody writes until the blocker unblocks) and report (admins are alerted);
-//   - only the guide shares gig cards, and only their own active gigs;
+//   - tour (gig) cards are not shared in peer chats;
 //   - every message is pushed live to both sides (`dm:new`); reading pushes `dm:read`; typing `dm:typing`;
 //   - an offline recipient gets one inbox notification per unread streak, and at most one e-mail per
 //     conversation every 30 minutes.
@@ -63,8 +67,12 @@ const emailEvery = 30 * time.Minute
 // ------------------------------------------------------------------ conversations
 
 // Start sends the first message to someone, creating the conversation the first time:
-// a traveller writes to an active guide, a guide to an active traveller (e.g. found by @username).
+// a traveller writes to an active traveller, a guide to an active guide (e.g. found by @username).
 func (s *Service) Start(ctx context.Context, viewer uuid.UUID, role string, req dto.StartRequest) (*dto.StartResponse, error) {
+	kind := domain.KindFor(role)
+	if kind == "" {
+		return nil, domain.ErrCannotMessage
+	}
 	raw := req.To
 	if raw == "" {
 		raw = req.GuideID
@@ -79,30 +87,19 @@ func (s *Service) Start(ctx context.Context, viewer uuid.UUID, role string, req 
 	if Sanitize(req.Body) == "" {
 		return nil, domain.ErrEmptyMessage
 	}
-	var travellerID, guideID uuid.UUID
-	switch role {
-	case shared.RoleUser:
-		ok, err := s.repo.GuideActive(ctx, to)
-		if err != nil {
-			return nil, err
-		}
-		if !ok {
-			return nil, domain.ErrGuideNotFound
-		}
-		travellerID, guideID = viewer, to
-	case shared.RoleGuide:
-		ok, err := s.repo.TravellerActive(ctx, to)
-		if err != nil {
-			return nil, err
-		}
-		if !ok {
-			return nil, domain.ErrUserNotFound
-		}
-		travellerID, guideID = to, viewer
-	default:
-		return nil, domain.ErrCannotMessage
+	ok, err := s.peerActive(ctx, kind, to)
+	if err != nil {
+		return nil, err
 	}
-	c, err := s.repo.GetOrCreate(ctx, travellerID, guideID)
+	if !ok {
+		// a traveller trying a guide (or the other way round) is told where that talk happens;
+		// anything else (unknown / inactive account) is a plain 404 that reveals nothing
+		if other, _ := s.peerActive(ctx, otherKind(kind), to); other {
+			return nil, domain.ErrCannotMessage
+		}
+		return nil, domain.ErrUserNotFound
+	}
+	c, err := s.repo.GetOrCreate(ctx, kind, viewer, to)
 	if err != nil {
 		return nil, err
 	}
@@ -117,18 +114,28 @@ func (s *Service) Start(ctx context.Context, viewer uuid.UUID, role string, req 
 	return &dto.StartResponse{Conversation: *conv, Message: *msg}, nil
 }
 
-// With returns the viewer's conversation with someone (a guide for travellers, a traveller for guides),
-// or nil when they never wrote.
+// With returns the viewer's peer conversation with someone, or nil when they never wrote.
 func (s *Service) With(ctx context.Context, viewer uuid.UUID, role string, other uuid.UUID) (*dto.Conversation, error) {
-	travellerID, guideID := viewer, other
-	if role == shared.RoleGuide {
-		travellerID, guideID = other, viewer
-	}
-	c, err := s.repo.Find(ctx, travellerID, guideID)
-	if err != nil || c == nil {
+	c, err := s.repo.Find(ctx, viewer, other)
+	if err != nil || c == nil || c.Kind != domain.KindFor(role) {
 		return nil, err
 	}
 	return s.Get(ctx, viewer, c.ID)
+}
+
+// peerActive: `id` is an active account a `kind` chat may be opened with.
+func (s *Service) peerActive(ctx context.Context, kind string, id uuid.UUID) (bool, error) {
+	if kind == domain.ConvGuide {
+		return s.repo.GuideActive(ctx, id)
+	}
+	return s.repo.TravellerActive(ctx, id)
+}
+
+func otherKind(kind string) string {
+	if kind == domain.ConvGuide {
+		return domain.ConvUser
+	}
+	return domain.ConvGuide
 }
 
 func (s *Service) Get(ctx context.Context, viewer, id uuid.UUID) (*dto.Conversation, error) {
@@ -228,31 +235,16 @@ func (s *Service) Messages(ctx context.Context, viewer, id uuid.UUID, q dto.DMQu
 	return out, nil
 }
 
-// Send posts a text message, or (guide only) a gig card.
+// Send posts a text message. Tour (gig) cards are a traveller ↔ guide thing, so peer chats refuse them.
 func (s *Service) Send(ctx context.Context, viewer, id uuid.UUID, req dto.SendRequest) (*dto.DMMessage, error) {
 	c, err := s.load(ctx, viewer, id)
 	if err != nil {
 		return nil, err
 	}
-	if req.GigID == "" {
-		return s.send(ctx, c, viewer, req.Body, nil, req.ClientID)
-	}
-	if viewer != c.GuideID {
-		return nil, domain.ErrOnlyGuideSharesGigs
-	}
-	gigID, err := uuid.Parse(req.GigID)
-	if err != nil {
+	if req.GigID != "" {
 		return nil, domain.ErrGigNotShareable
 	}
-	gigs, err := s.repo.Gigs(ctx, []uuid.UUID{gigID})
-	if err != nil {
-		return nil, err
-	}
-	g, ok := gigs[gigID]
-	if !ok || g.GuideID != viewer || !g.Bookable() {
-		return nil, domain.ErrGigNotShareable
-	}
-	return s.send(ctx, c, viewer, req.Body, &g, req.ClientID)
+	return s.send(ctx, c, viewer, req.Body, nil, req.ClientID)
 }
 
 // Edit changes the text of the viewer's own text message (within EditWindow). Both sides get `dm:edited`.
@@ -279,14 +271,7 @@ func (s *Service) Edit(ctx context.Context, viewer, id, msgID uuid.UUID, req dto
 	if body == "" {
 		return nil, domain.ErrEmptyMessage
 	}
-	shared, err := s.repo.HasBooking(ctx, c.UserID, c.GuideID)
-	if err != nil {
-		return nil, err
-	}
-	masked := false
-	if !shared {
-		body, masked = MaskContacts(body)
-	}
+	masked := false // peer chats are not masked (see send)
 	reacts, err := s.repo.Reactions(ctx, []uuid.UUID{m.ID})
 	if err != nil {
 		return nil, err
@@ -387,29 +372,20 @@ func (s *Service) send(ctx context.Context, c *domain.Conversation, sender uuid.
 	}
 
 	// anti-spam: whoever started waits for the other side's first reply after MaxUnanswered messages
-	// (a traveller writing to a guide, or a guide who found a traveller by @username)
+	// (Counts: FromUser = side A, FromGuide = side B)
 	n, err := s.repo.Counts(ctx, c)
 	if err != nil {
 		return nil, err
 	}
-	if sender == c.UserID && n.FromGuide == 0 && n.FromUser >= domain.MaxUnanswered {
+	if (sender == c.UserID && n.FromGuide == 0 && n.FromUser >= domain.MaxUnanswered) ||
+		(sender == c.GuideID && n.FromUser == 0 && n.FromGuide >= domain.MaxUnanswered) {
 		return nil, domain.ErrWaitForReply
 	}
-	if sender == c.GuideID && n.FromUser == 0 && n.FromGuide >= domain.MaxUnanswered {
-		return nil, domain.ErrWaitForTraveller
-	}
 
-	// contact details stay hidden until a booking between the two is accepted
+	// Contact masking existed to stop a guide moving a traveller off-platform before paying. Peer
+	// chats have no booking to protect (and the traveller ↔ guide talk now happens only after payment),
+	// so peer messages are not masked; they are still sanitised and markup-free.
 	masked := false
-	if body != "" {
-		shared, err := s.repo.HasBooking(ctx, c.UserID, c.GuideID)
-		if err != nil {
-			return nil, err
-		}
-		if !shared {
-			body, masked = MaskContacts(body)
-		}
-	}
 
 	other := c.Other(sender)
 	pending, _ := s.repo.UnreadFrom(ctx, c.ID, sender) // recipient already alerted for this streak?
@@ -460,9 +436,6 @@ func (s *Service) alertOffline(ctx context.Context, c *domain.Conversation, send
 	link := inboxLink(c, to)
 	title := "New message from " + name
 	if firstOfStreak {
-		if c.GuideID == to && c.LastMessageAt == nil {
-			title = name + " wants to know about your tours"
-		}
 		s.notify.Notify(ctx, []uuid.UUID{to}, shared.Notification{
 			Type: "message.new", Title: title, Body: clip(preview, 140), Link: link,
 			Data: map[string]any{"conversation_id": c.ID.String()},
@@ -540,38 +513,74 @@ func (s *Service) Unblock(ctx context.Context, viewer, id uuid.UUID) (*dto.Conve
 	return s.Get(ctx, viewer, id)
 }
 
-// People finds someone to message by @username (travellers find guides, guides find travellers).
-// Travellers may also search guides by name — guides are public; travellers are found by username only.
+// People finds someone to message (travellers find travellers, guides find guides).
+//
+// The query is classified first (domain.ClassifyPeopleQuery): phone | email | username | name, or
+// forced with ?by=. Each kind runs its own index-backed query (fast with millions of accounts).
+//   - phone / e-mail: exact match only, at most phoneLookupsPerHour per user (anti-enumeration);
+//     the contact itself is never returned;
+//   - username: exact handle first, then prefix matches;
+//   - name: guides only (guides are public; travellers are private and never browsable by name).
+//     For guides an "auto" username search that finds little also tries the name.
 func (s *Service) People(ctx context.Context, viewer uuid.UUID, role string, q dto.PeopleQuery) ([]dto.PersonHit, error) {
-	target, byName := shared.RoleGuide, true
-	switch role {
-	case shared.RoleUser:
-	case shared.RoleGuide:
-		target, byName = shared.RoleUser, false
-	default:
+	if role != shared.RoleUser && role != shared.RoleGuide {
 		return []dto.PersonHit{}, nil
 	}
-	raw := strings.TrimSpace(q.Q)
-	term := strings.TrimPrefix(raw, "@")
-	if strings.HasPrefix(raw, "@") {
-		byName = false // "@jo" means a username
-	}
-	if !byName {
-		// a username only has a-z 0-9 _ . — anything else can't be part of one
-		term = strings.Map(func(r rune) rune {
-			if (r >= 'a' && r <= 'z') || (r >= '0' && r <= '9') || r == '_' || r == '.' {
-				return r
-			}
-			return -1
-		}, strings.ToLower(term))
-	}
-	if utf8.RuneCountInString(term) < domain.MinPeopleQuery {
+	const limit = 10
+	allowName := role == shared.RoleGuide
+	pq := domain.ClassifyPeopleQuery(q.Q, q.By, allowName)
+	if pq.By == "" {
 		return []dto.PersonHit{}, nil
 	}
-	rows, err := s.repo.SearchPeople(ctx, viewer, target, term, byName, 10)
+	if (pq.By == domain.MatchPhone || pq.By == domain.MatchEmail) && !s.allowPhoneLookup(ctx, viewer) {
+		return nil, domain.ErrTooManyPhoneLookups
+	}
+	rows, err := s.repo.FindPeople(ctx, viewer, role, pq, limit)
 	if err != nil {
 		return nil, err
 	}
+	hits := s.toHits(ctx, rows, pq.By)
+	// guides typing a plain word ("rahim") also get guides whose NAME matches
+	auto := q.By == "" || q.By == "auto"
+	if auto && allowName && pq.By == domain.MatchUsername && len(hits) < limit && !strings.HasPrefix(strings.TrimSpace(q.Q), "@") {
+		more, err := s.repo.FindPeople(ctx, viewer, role, domain.PeopleQuery{By: domain.MatchName, Value: strings.TrimSpace(q.Q)}, limit)
+		if err != nil {
+			return nil, err
+		}
+		seen := make(map[string]bool, len(hits))
+		for _, h := range hits {
+			seen[h.ID] = true
+		}
+		for _, h := range s.toHits(ctx, more, domain.MatchName) {
+			if !seen[h.ID] && len(hits) < limit {
+				hits = append(hits, h)
+			}
+		}
+	}
+	return hits, nil
+}
+
+// phoneLookupsPerHour caps exact phone / e-mail lookups per user (anti-enumeration).
+const phoneLookupsPerHour = 30
+
+// allowPhoneLookup counts the viewer's phone lookups in a fixed one-hour Redis window.
+// Without Redis (tests / degraded mode) it allows the lookup; the route's rate limit still applies.
+func (s *Service) allowPhoneLookup(ctx context.Context, viewer uuid.UUID) bool {
+	if s.rdb == nil {
+		return true
+	}
+	key := "dm:phone-lookup:" + viewer.String()
+	n, err := s.rdb.Incr(ctx, key).Result()
+	if err != nil {
+		return true
+	}
+	if n == 1 {
+		s.rdb.Expire(ctx, key, time.Hour)
+	}
+	return n <= phoneLookupsPerHour
+}
+
+func (s *Service) toHits(ctx context.Context, rows []domain.PersonHit, matchedBy string) []dto.PersonHit {
 	ids := make([]uuid.UUID, len(rows))
 	for i := range rows {
 		ids[i] = rows[i].ID
@@ -580,19 +589,20 @@ func (s *Service) People(ctx context.Context, viewer uuid.UUID, role string, q d
 	out := make([]dto.PersonHit, 0, len(rows))
 	for i := range rows {
 		h := &rows[i]
-		hit := dto.PersonHit{DMPerson: toPerson(&h.Person, presence[h.ID]), City: h.GuideCity}
+		hit := dto.PersonHit{DMPerson: toPerson(&h.Person, presence[h.ID]), City: h.GuideCity, MatchedBy: matchedBy}
 		if h.ConversationID != nil {
 			v := h.ConversationID.String()
 			hit.ConversationID = &v
 		}
 		out = append(out, hit)
 	}
-	return out, nil
+	return out
 }
 
 // PersonProfile: someone's public profile (chat headers, booking chat, search results). Guides are public;
-// a traveller's profile is visible only to people they chat or have a booking with.
-func (s *Service) PersonProfile(ctx context.Context, viewer, personID uuid.UUID) (*dto.Profile, error) {
+// a traveller's full profile is visible only to people they chat or have a booking with. Another traveller
+// starting a new chat (found by @username) sees just the basic card the people search already shows.
+func (s *Service) PersonProfile(ctx context.Context, viewer uuid.UUID, role string, personID uuid.UUID) (*dto.Profile, error) {
 	if personID != viewer {
 		guide, err := s.repo.GuideActive(ctx, personID)
 		if err != nil {
@@ -604,11 +614,28 @@ func (s *Service) PersonProfile(ctx context.Context, viewer, personID uuid.UUID)
 				return nil, err
 			}
 			if !ok {
+				if role == shared.RoleUser {
+					if peer, err := s.repo.TravellerActive(ctx, personID); err != nil {
+						return nil, err
+					} else if peer {
+						return s.basicProfileOf(ctx, viewer, personID)
+					}
+				}
 				return nil, domain.ErrUserNotFound // don't reveal the account exists
 			}
 		}
 	}
 	return s.profileOf(ctx, viewer, personID)
+}
+
+// basicProfileOf keeps only what the people search shows (name, photo, @username, presence, member since).
+func (s *Service) basicProfileOf(ctx context.Context, viewer, oid uuid.UUID) (*dto.Profile, error) {
+	p, err := s.profileOf(ctx, viewer, oid)
+	if err != nil {
+		return nil, err
+	}
+	return &dto.Profile{ID: p.ID, Role: p.Role, Username: p.Username, FullName: p.FullName, AvatarURL: p.AvatarURL,
+		Online: p.Online, LastSeenAt: p.LastSeenAt, MemberSince: p.MemberSince}, nil
 }
 
 // Profile returns the other participant's public profile — only for someone you have a chat with.
@@ -735,26 +762,19 @@ func (s *Service) load(ctx context.Context, viewer, id uuid.UUID) (*domain.Conve
 	if err != nil {
 		return nil, err
 	}
-	if !c.IsParty(viewer) {
-		return nil, domain.ErrConversationNotFound // don't reveal it exists
+	// not mine, or a closed legacy traveller ↔ guide chat: 404 (don't reveal it exists)
+	if !c.IsParty(viewer) || !c.Live() {
+		return nil, domain.ErrConversationNotFound
 	}
 	return c, nil
 }
 
-func pairKey(c *domain.Conversation) string { return c.UserID.String() + ":" + c.GuideID.String() }
-
 func (s *Service) toConversations(ctx context.Context, viewer uuid.UUID, list []domain.Conversation) ([]dto.Conversation, error) {
 	ids := make([]uuid.UUID, 0, len(list))
-	keys := make([]string, 0, len(list))
 	for i := range list {
 		ids = append(ids, list[i].Other(viewer))
-		keys = append(keys, pairKey(&list[i]))
 	}
 	people, err := s.repo.People(ctx, ids)
-	if err != nil {
-		return nil, err
-	}
-	booked, err := s.repo.BookedPairs(ctx, keys)
 	if err != nil {
 		return nil, err
 	}
@@ -765,10 +785,10 @@ func (s *Service) toConversations(ctx context.Context, viewer uuid.UUID, list []
 		oid := c.Other(viewer)
 		p := people[oid]
 		p.ID = oid
-		r := dto.Conversation{ID: c.ID.String(), As: "traveller", Unread: c.Unread, CreatedAt: c.CreatedAt,
+		r := dto.Conversation{ID: c.ID.String(), Kind: c.Kind, As: "traveller", Unread: c.Unread, CreatedAt: c.CreatedAt,
 			Blocked: c.BlockedBy != nil, BlockedByMe: c.BlockedBy != nil && *c.BlockedBy == viewer,
-			ContactsShared: booked[pairKey(c)], Other: toPerson(&p, presence[oid])}
-		if viewer == c.GuideID {
+			ContactsShared: true, Other: toPerson(&p, presence[oid])}
+		if c.Kind == domain.ConvGuide {
 			r.As = "guide"
 		}
 		if c.VisibleTo(viewer) { // no preview of what I deleted
@@ -851,9 +871,10 @@ func toGig(g *domain.Gig) *dto.GigCard {
 		MaxGroupSize: g.MaxGroupSize, RatingAvg: g.RatingAvg, RatingCount: g.RatingCount, Available: g.Bookable()}
 }
 
-// inboxLink is the in-app page where `who` reads the conversation.
-func inboxLink(c *domain.Conversation, who uuid.UUID) string {
-	if who == c.GuideID {
+// inboxLink is the in-app page where the recipient reads the conversation (guides and travellers
+// each chat with their own kind, so the conversation kind says whose dashboard it is).
+func inboxLink(c *domain.Conversation, _ uuid.UUID) string {
+	if c.Kind == domain.ConvGuide {
 		return fmt.Sprintf("/guide/messages?c=%s", c.ID)
 	}
 	return fmt.Sprintf("/account/messages?c=%s", c.ID)

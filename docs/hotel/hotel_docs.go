@@ -5783,6 +5783,10 @@ const docTemplatehotel = `{
         "dto.ProfileResponse": {
             "type": "object",
             "properties": {
+                "address": {
+                    "type": "string",
+                    "example": "House 12, Road 5, Gulshan-2, Dhaka, Bangladesh"
+                },
                 "avatar_url": {
                     "type": "string",
                     "example": "https://res.cloudinary.com/demo/image/upload/v1/avatar.jpg"

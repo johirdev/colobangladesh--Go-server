@@ -81,6 +81,7 @@ import (
 	"cholobangladesh-server/internal/modules/finance"
 	"cholobangladesh-server/internal/modules/geo"
 	"cholobangladesh-server/internal/modules/gig"
+	"cholobangladesh-server/internal/modules/group"
 	"cholobangladesh-server/internal/modules/hotel"
 	"cholobangladesh-server/internal/modules/meta"
 	"cholobangladesh-server/internal/modules/notification"
@@ -244,7 +245,7 @@ func run() error {
 	chatModule := chat.New(deps)
 	rt.OnPresence(chatModule.PresenceChanged) // chat contacts see online / offline live
 	handler, err := apphttp.NewRouter(deps, userModule, metaModule, geoModule, spot.New(deps),
-		gig.New(deps), bookingModule, review.New(deps), notifyModule, chatModule, hotelModule, opsModule, staffModule, couponModule, financeModule, walletModule, traveller.New(deps))
+		gig.New(deps), bookingModule, review.New(deps), notifyModule, chatModule, group.New(deps), hotelModule, opsModule, staffModule, couponModule, financeModule, walletModule, traveller.New(deps))
 	if err != nil {
 		return err
 	}

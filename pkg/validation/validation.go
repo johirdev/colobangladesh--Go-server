@@ -28,8 +28,61 @@ type FieldError struct {
 var (
 	slugRe = regexp.MustCompile(`^[a-z0-9]+(?:[-_][a-z0-9]+)*$`)
 	langRe = regexp.MustCompile(`^[a-z]{2}$`)
-	nameRe = regexp.MustCompile(`^[\p{L}\p{M}][\p{L}\p{M} .'\-]*$`)
+	// place names: letters (any script), digits, spaces and . , ' ( ) -  e.g. "St. John's", "Cox's Bazar", "Sector-7 (Uttara)"
+	placeRe = regexp.MustCompile(`^[\p{L}\p{M}\d][\p{L}\p{M}\d .,'’()\-]*$`)
+	// one-line postal address: letters (any script), digits, spaces and . , ' ’ ( ) / # - :
+	// e.g. "House 12/A, Road #5, Gulshan-2, Dhaka, Bangladesh"
+	addressRe = regexp.MustCompile(`^[\p{L}\p{M}\d][\p{L}\p{M}\d .,'’()/#:\-]*$`)
+	nameRe    = regexp.MustCompile(`^[\p{L}\p{M}][\p{L}\p{M} .'\-]*$`)
+	// markup / script patterns that never belong in a plain-text message:
+	// an HTML tag or comment ("<b", "</", "<!", "<?"), a javascript:/vbscript: URL, a data:<mime> URL,
+	// an inline event handler ("onclick=") or a CSS expression().
+	unsafeTextRe = regexp.MustCompile(`(?i)<\s*[a-z/!?]|\b(?:javascript|vbscript)\s*:|\bdata\s*:\s*[a-z]+/[a-z0-9.+-]+|\bon[a-z]+\s*=|expression\s*\(`)
 )
+
+// SafeText reports whether s is plain text: no HTML / script markup and no control
+// characters other than tab, line feed and carriage return. Use it on every free-text
+// field that other people will read (messages, notes, reviews).
+func SafeText(s string) bool {
+	for _, r := range s {
+		if r == '\t' || r == '\n' || r == '\r' {
+			continue
+		}
+		if unicode.IsControl(r) || r == '\u2028' || r == '\u2029' || r == '\ufeff' {
+			return false
+		}
+	}
+	return !unsafeTextRe.MatchString(s)
+}
+
+// CleanText tidies user-written plain text before it is stored: drops control characters
+// (keeps line breaks and tabs), normalises line endings, removes trailing spaces, squeezes
+// runs of blank lines to one and trims the ends.
+func CleanText(s string) string {
+	var b strings.Builder
+	blank := 0
+	for _, line := range strings.Split(strings.ReplaceAll(s, "\r\n", "\n"), "\n") {
+		line = strings.TrimRightFunc(strings.Map(func(r rune) rune {
+			if r == '\t' {
+				return r
+			}
+			if unicode.IsControl(r) || r == '\u200b' || r == '\ufeff' {
+				return -1
+			}
+			return r
+		}, line), unicode.IsSpace)
+		if line == "" {
+			if blank++; blank > 1 {
+				continue
+			}
+		} else {
+			blank = 0
+		}
+		b.WriteString(line)
+		b.WriteByte('\n')
+	}
+	return strings.TrimSpace(b.String())
+}
 
 // Register must be called once at startup.
 func Register() {
@@ -59,6 +112,15 @@ func Register() {
 	// country: ISO 3166-1 alpha-2, case-insensitive ("bd" and "BD" both accepted).
 	_ = v.RegisterValidation("country", func(fl validator.FieldLevel) bool {
 		return v.Var(strings.ToUpper(fl.Field().String()), "iso3166_1_alpha2") == nil
+	})
+	_ = v.RegisterValidation("address_line", func(fl validator.FieldLevel) bool {
+		return addressRe.MatchString(strings.TrimSpace(fl.Field().String()))
+	})
+	_ = v.RegisterValidation("place_name", func(fl validator.FieldLevel) bool {
+		return placeRe.MatchString(strings.TrimSpace(fl.Field().String()))
+	})
+	_ = v.RegisterValidation("safe_text", func(fl validator.FieldLevel) bool {
+		return SafeText(fl.Field().String())
 	})
 	_ = v.RegisterValidation("slug", func(fl validator.FieldLevel) bool {
 		return slugRe.MatchString(fl.Field().String())
@@ -174,6 +236,12 @@ func message(fe validator.FieldError) string {
 		return "must be an ISO 3166-1 alpha-2 country code (e.g. BD, US)"
 	case "lang":
 		return "must be a 2-letter ISO 639-1 language code (e.g. en, bn)"
+	case "address_line":
+		return "may only contain letters, numbers, spaces and . , ' ( ) / # - :"
+	case "place_name":
+		return "may only contain letters, numbers, spaces and . , ' ( ) -"
+	case "safe_text":
+		return "must be plain text — HTML, scripts and code are not allowed"
 	case "slug":
 		return "may only contain lowercase letters, numbers, '-' and '_'"
 	case "person_name":

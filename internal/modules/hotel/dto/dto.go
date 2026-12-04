@@ -115,10 +115,10 @@ type CreateBookingRequest struct {
 	Rooms          int     `json:"rooms" binding:"required,gte=1,lte=20" example:"1"`
 	Adults         int     `json:"adults" binding:"required,gte=1,lte=100" example:"2"`
 	Children       int     `json:"children" binding:"gte=0,lte=50" example:"0"`
-	GuestName      string  `json:"guest_name" binding:"required,min=2,max=100" example:"Emma Watson"`
-	GuestPhone     *string `json:"guest_phone" binding:"omitempty,max=20" example:"+8801711000000"` // optional (foreign travellers may have no local number)
+	GuestName      string  `json:"guest_name" binding:"required,min=2,max=100,person_name" example:"Emma Watson"`
+	GuestPhone     *string `json:"guest_phone" binding:"omitempty,max=20,intl_phone" example:"+8801711000000"` // optional (foreign travellers may have no local number)
 	GuestEmail     *string `json:"guest_email" binding:"omitempty,email,max=150" example:"emma@example.com"`
-	SpecialRequest *string `json:"special_request" binding:"omitempty,max=1000" example:"Late check-in around 11 pm"`
+	SpecialRequest *string `json:"special_request" binding:"omitempty,max=1000,safe_text" example:"Late check-in around 11 pm"`
 }
 
 // ================================================================== requests: admin

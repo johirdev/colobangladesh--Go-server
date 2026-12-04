@@ -80,6 +80,7 @@ type UserProfile struct {
 	DateOfBirth       *time.Time `gorm:"type:date"`
 	CountryCode       *string
 	City              *string
+	Address           *string
 	PreferredLanguage string
 	WhatsappNumber    *string
 	CreatedAt         time.Time

@@ -51,6 +51,7 @@ type ProfileResponse struct {
 	DateOfBirth       *string `json:"date_of_birth" example:"1995-04-21"`
 	CountryCode       *string `json:"country_code" example:"GB"`
 	City              *string `json:"city" example:"London"`
+	Address           *string `json:"address" example:"House 12, Road 5, Gulshan-2, Dhaka, Bangladesh"`
 	PreferredLanguage string  `json:"preferred_language" example:"en"`
 	WhatsappNumber    *string `json:"whatsapp_number" example:"+447911123456"`
 }

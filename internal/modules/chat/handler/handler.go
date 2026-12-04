@@ -26,18 +26,20 @@ func reply(c *gin.Context, status int, msg string, data any, err error) {
 
 // Start godoc
 //
-//	@Summary		Start a chat ("Contact me" / message by @username)
-//	@Description	A traveller writes to a guide (from the guide's profile or the people search), or a guide
-//	@Description	writes to a traveller found by @username. Pass the person in `to` (`guide_id` still works
-//	@Description	for travellers). Creates the conversation the first time, then reuses it. Whoever starts can
-//	@Description	send 5 messages until the other side replies. Both sides receive `dm:new` over Socket.IO.
+//	@Summary		Start a peer chat (message by @username)
+//	@Description	Peer chats only: a traveller writes to another traveller, a guide to another guide. A traveller
+//	@Description	and a guide talk ONLY in the booking chat (`/bookings/{id}/messages`), which opens once the booking
+//	@Description	is paid — trying to start one here returns 403 CANNOT_MESSAGE. Pass the person in `to`.
+//	@Description	Creates the conversation the first time (race-safe), then reuses it. Whoever starts can send
+//	@Description	5 messages until the other side replies. Both sides receive `dm:new` over Socket.IO.
 //	@Tags			20. Messages
 //	@Accept			json
 //	@Produce		json
 //	@Security		BearerAuth
 //	@Param			body	body		dto.StartRequest	true	"Guide + first message"
 //	@Success		201		{object}	response.Body{data=dto.StartResponse}
-//	@Failure		404		{object}	response.ErrorResponse	"GUIDE_NOT_FOUND"
+//	@Failure		403		{object}	response.ErrorResponse	"CANNOT_MESSAGE (traveller ↔ guide, or admin)"
+//	@Failure		404		{object}	response.ErrorResponse	"USER_NOT_FOUND"
 //	@Failure		422		{object}	response.ErrorResponse	"CANNOT_MESSAGE_SELF | EMPTY_MESSAGE"
 //	@Router			/conversations [post]
 func (h *Handler) Start(c *gin.Context) {
@@ -82,8 +84,8 @@ func (h *Handler) Unread(c *gin.Context) {
 
 // With godoc
 //
-//	@Summary		My conversation with a guide
-//	@Description	`data` is null when the traveller has not written to this guide yet.
+//	@Summary		My peer conversation with someone
+//	@Description	`data` is null when the two have no peer chat yet (path name kept for compatibility).
 //	@Tags			20. Messages
 //	@Produce		json
 //	@Security		BearerAuth
@@ -145,8 +147,7 @@ func (h *Handler) Messages(c *gin.Context) {
 // Send godoc
 //
 //	@Summary		Send a message
-//	@Description	Text (`body`), or — guide only — a gig card (`gig_id`, own active gig) with an optional note.
-//	@Description	The traveller sees the card with a "Book this tour" link.
+//	@Description	Plain text (`body`, no HTML / script markup). Tour cards (`gig_id`) are not allowed in peer chats.
 //	@Tags			20. Messages
 //	@Accept			json
 //	@Produce		json
@@ -154,7 +155,6 @@ func (h *Handler) Messages(c *gin.Context) {
 //	@Param			id		path		string			true	"Conversation ID"	format(uuid)
 //	@Param			body	body		dto.SendRequest	true	"Message"
 //	@Success		201		{object}	response.Body{data=dto.DMMessage}
-//	@Failure		403		{object}	response.ErrorResponse	"ONLY_GUIDE_SHARES_GIGS"
 //	@Failure		422		{object}	response.ErrorResponse	"EMPTY_MESSAGE | GIG_NOT_SHAREABLE"
 //	@Failure		429		{object}	response.ErrorResponse	"WAIT_FOR_REPLY"
 //	@Failure		403		{object}	response.ErrorResponse	"CONVERSATION_BLOCKED"
@@ -265,9 +265,10 @@ func (h *Handler) Unreact(c *gin.Context) {
 
 // People godoc
 //
-//	@Summary		Find someone to message (by @username)
-//	@Description	Travellers find guides (by @username or name); guides find travellers (by @username only —
-//	@Description	at least 2 characters). Exact username first. `conversation_id` is set when you already chat.
+//	@Summary		Find someone to message (@username, phone or e-mail)
+//	@Description	Travellers find travellers (by @username, exact BD mobile number or exact e-mail); guides find guides (also
+//	@Description	by name). Usernames need at least 2 characters; phone / e-mail lookups are capped at 30 per hour.
+//	@Description	Exact username first. The phone / e-mail is never returned. `conversation_id` is set when you already chat.
 //	@Tags			20. Messages
 //	@Produce		json
 //	@Security		BearerAuth
@@ -287,8 +288,9 @@ func (h *Handler) People(c *gin.Context) {
 //
 //	@Summary		Someone's public profile
 //	@Description	Used by chat headers (direct and booking chat). Guides are public; a traveller's profile is
-//	@Description	visible only to people they chat or have a booking with (others get 404). Includes @username,
-//	@Description	live presence and travel stats — never contact details, date of birth or gender.
+//	@Description	visible to people they chat or have a booking with. Another traveller who has not chatted with
+//	@Description	them yet (new chat found by @username) gets only the basic card: name, photo, @username, presence.
+//	@Description	Anyone else gets 404. Never contact details, date of birth or gender.
 //	@Tags			20. Messages
 //	@Produce		json
 //	@Security		BearerAuth
@@ -301,7 +303,7 @@ func (h *Handler) PersonProfile(c *gin.Context) {
 	if !ok {
 		return
 	}
-	res, err := h.svc.PersonProfile(c.Request.Context(), web.UserID(c), id)
+	res, err := h.svc.PersonProfile(c.Request.Context(), web.UserID(c), web.Role(c), id)
 	reply(c, http.StatusOK, "", res, err)
 }
 

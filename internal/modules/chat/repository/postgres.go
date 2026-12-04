@@ -41,18 +41,22 @@ func (r *postgres) GuideActive(ctx context.Context, guideID uuid.UUID) (bool, er
 	return n > 0, err
 }
 
-func (r *postgres) GetOrCreate(ctx context.Context, userID, guideID uuid.UUID) (*domain.Conversation, error) {
+// GetOrCreate is race-safe: the pair is stored in canonical order and (user_id, guide_id) is unique,
+// so two concurrent "start chat" calls for the same pair both end up with the single row.
+func (r *postgres) GetOrCreate(ctx context.Context, kind string, a, b uuid.UUID) (*domain.Conversation, error) {
+	a, b = domain.Pair(a, b)
 	now := time.Now().UTC()
-	c := domain.Conversation{ID: uuid.Must(uuid.NewV7()), UserID: userID, GuideID: guideID, CreatedAt: now, UpdatedAt: now}
+	c := domain.Conversation{ID: uuid.Must(uuid.NewV7()), Kind: kind, UserID: a, GuideID: b, CreatedAt: now, UpdatedAt: now}
 	if err := r.q(ctx).Clauses(clause.OnConflict{DoNothing: true}).Omit("Unread").Create(&c).Error; err != nil {
 		return nil, err
 	}
-	return r.Find(ctx, userID, guideID)
+	return r.Find(ctx, a, b)
 }
 
-func (r *postgres) Find(ctx context.Context, userID, guideID uuid.UUID) (*domain.Conversation, error) {
+func (r *postgres) Find(ctx context.Context, a, b uuid.UUID) (*domain.Conversation, error) {
+	a, b = domain.Pair(a, b)
 	var c domain.Conversation
-	err := r.q(ctx).Where("user_id = ? AND guide_id = ?", userID, guideID).Take(&c).Error
+	err := r.q(ctx).Where("user_id = ? AND guide_id = ? AND kind <> 'legacy'", a, b).Take(&c).Error
 	if errors.Is(err, gorm.ErrRecordNotFound) {
 		return nil, nil
 	}
@@ -86,6 +90,7 @@ func (r *postgres) Get(ctx context.Context, id, viewer uuid.UUID) (*domain.Conve
 func (r *postgres) List(ctx context.Context, f domain.Filter) (listing.Result[domain.Conversation], error) {
 	q := listing.Filter(r.q(ctx).Model(&domain.Conversation{})).
 		Always("(conversations.user_id = ? OR conversations.guide_id = ?)", f.Viewer, f.Viewer).
+		Always("conversations.kind <> 'legacy'"). // traveller ↔ guide talk lives in the booking chat
 		// hidden once deleted on my side, back when a newer message arrives
 		Always("conversations.last_message_at > "+clearedSQL("conversations"), f.Viewer).
 		If(f.Unread, `EXISTS (SELECT 1 FROM conversation_messages m WHERE m.conversation_id = conversations.id
@@ -151,7 +156,7 @@ func (r *postgres) Unread(ctx context.Context, viewer uuid.UUID) ([]domain.Unrea
 	var rows []domain.UnreadRow
 	err := r.q(ctx).Raw(`SELECT m.conversation_id, COUNT(*) AS count
 		FROM conversation_messages m JOIN conversations c ON c.id = m.conversation_id
-		WHERE (c.user_id = ? OR c.guide_id = ?) AND m.sender_id <> ? AND m.read_at IS NULL
+		WHERE (c.user_id = ? OR c.guide_id = ?) AND c.kind <> 'legacy' AND m.sender_id <> ? AND m.read_at IS NULL
 			AND m.created_at > `+clearedSQL("c")+`
 		GROUP BY m.conversation_id`, viewer, viewer, viewer, viewer).Scan(&rows).Error
 	return rows, err
@@ -202,7 +207,7 @@ func (r *postgres) Contacts(ctx context.Context, uid uuid.UUID, limit int) ([]uu
 	var ids []uuid.UUID
 	err := r.q(ctx).Raw(`SELECT id FROM (
 			SELECT CASE WHEN user_id = ? THEN guide_id ELSE user_id END AS id, last_message_at AS at
-			FROM conversations WHERE user_id = ? OR guide_id = ?
+			FROM conversations WHERE (user_id = ? OR guide_id = ?) AND kind <> 'legacy'
 			UNION ALL
 			SELECT CASE WHEN user_id = ? THEN guide_id ELSE user_id END, updated_at
 			FROM bookings WHERE (user_id = ? OR guide_id = ?) AND payment_status = 'paid'
@@ -213,24 +218,61 @@ func (r *postgres) Contacts(ctx context.Context, uid uuid.UUID, limit int) ([]uu
 
 var likeEscaper = strings.NewReplacer(`\`, `\\`, `%`, `\%`, `_`, `\_`)
 
-// SearchPeople: exact username first, then username prefix, then (byName) name matches. Never yourself.
-func (r *postgres) SearchPeople(ctx context.Context, viewer uuid.UUID, role, q string, byName bool, limit int) ([]domain.PersonHit, error) {
-	handle := strings.TrimPrefix(strings.ToLower(strings.TrimSpace(q)), "@")
-	name := listing.Like(handle)
-	handle = likeEscaper.Replace(handle) // "_" / "%" are literal in a username
+// FindPeople runs the people search for one classified query (see domain.ClassifyPeopleQuery).
+//
+// Built for millions of accounts: step 1 picks at most `limit` candidate ids with ONE index-backed
+// query per kind (no OR across columns, no leading-wildcard scans, no sort of a large match set);
+// step 2 joins profile + "do we already chat" for just those few rows.
+//
+//	phone / email : unique btree lookups (users_phone_uq / users_email_uq)       → 0–1 rows
+//	username      : exact match, then prefix walked in index order
+//	                (users_username_search_idx: role + username COLLATE "C")    → stops after `limit`
+//	name (guides) : pg_trgm GIN on user_profiles.full_name                       → bitmap index scan
+func (r *postgres) FindPeople(ctx context.Context, viewer uuid.UUID, role string, q domain.PeopleQuery, limit int) ([]domain.PersonHit, error) {
+	// the same predicate as the partial indexes, so the planner can use them
+	const live = `u.status = 'active' AND u.deleted_at IS NULL`
+	guideOK := `(u.role <> 'guide' OR EXISTS (SELECT 1 FROM guide_profiles gp WHERE gp.user_id = u.id))`
+
+	var cand string
+	var args []any
+	switch q.By {
+	case domain.MatchPhone:
+		cand = `SELECT u.id, 0 AS rank, '' AS sort FROM users u WHERE u.phone = ? AND u.role = ? AND ` + live + ` AND u.id <> ?`
+		args = []any{q.Value, role, viewer}
+	case domain.MatchEmail:
+		cand = `SELECT u.id, 0 AS rank, '' AS sort FROM users u WHERE u.email = ? AND u.role = ? AND ` + live + ` AND u.id <> ?`
+		args = []any{q.Value, role, viewer}
+	case domain.MatchUsername:
+		// exact handle first, then the alphabetical prefix matches (index order, LIMIT stops the walk)
+		cand = `(SELECT u.id, 0 AS rank, u.username::text AS sort FROM users u
+				WHERE u.username = ? AND u.role = ? AND ` + live + ` AND u.id <> ?)
+			UNION ALL
+			(SELECT u.id, 1, u.username::text FROM users u
+				WHERE u.role = ? AND ` + live + ` AND u.username IS NOT NULL
+					AND (u.username::text COLLATE "C") LIKE ? AND u.username::text <> ? AND u.id <> ?
+				ORDER BY (u.username::text COLLATE "C") LIMIT ?)`
+		args = []any{q.Value, role, viewer, role, likeEscaper.Replace(q.Value) + "%", q.Value, viewer, limit}
+	case domain.MatchName:
+		cand = `SELECT u.id, 1 AS rank, p.full_name AS sort FROM user_profiles p JOIN users u ON u.id = p.user_id
+			WHERE p.full_name ILIKE ? AND u.role = ? AND ` + live + ` AND u.id <> ?
+			ORDER BY (p.full_name ILIKE ?) DESC, p.full_name LIMIT ?`
+		args = []any{listing.Like(q.Value), role, viewer, likeEscaper.Replace(q.Value) + "%", limit}
+	default:
+		return nil, nil
+	}
+
 	var rows []domain.PersonHit
-	err := r.q(ctx).Raw(`SELECT u.id, u.role, u.username::text AS username, COALESCE(p.full_name, '') AS full_name, p.avatar_url,
+	err := r.q(ctx).Raw(`WITH cand AS (`+cand+`)
+		SELECT u.id, u.role, u.username::text AS username, COALESCE(p.full_name, '') AS full_name, p.avatar_url,
 			u.last_login_at, p.city, c.id AS conversation_id
-		FROM users u
+		FROM cand
+		JOIN users u ON u.id = cand.id
 		LEFT JOIN user_profiles p ON p.user_id = u.id
-		LEFT JOIN conversations c ON (c.user_id = u.id AND c.guide_id = ?) OR (c.user_id = ? AND c.guide_id = u.id)
-		WHERE u.role = ? AND u.status = 'active' AND u.deleted_at IS NULL AND u.id <> ?
-			AND (u.role <> 'guide' OR EXISTS (SELECT 1 FROM guide_profiles gp WHERE gp.user_id = u.id))
-			AND (u.username::text LIKE ? OR (? AND p.full_name ILIKE ?))
-		ORDER BY (u.username::text = ?) DESC, (u.username::text LIKE ?) DESC, c.last_message_at DESC NULLS LAST, p.full_name
-		LIMIT ?`,
-		viewer, viewer, role, viewer, handle+"%", byName, name, strings.TrimPrefix(strings.ToLower(strings.TrimSpace(q)), "@"),
-		handle+"%", limit).Scan(&rows).Error
+		LEFT JOIN conversations c ON c.kind <> 'legacy'
+			AND c.user_id = LEAST(u.id, ?::uuid) AND c.guide_id = GREATEST(u.id, ?::uuid)
+		WHERE `+guideOK+`
+		ORDER BY cand.rank, cand.sort
+		LIMIT ?`, append(args, viewer, viewer, limit)...).Scan(&rows).Error
 	return rows, err
 }
 
@@ -389,7 +431,7 @@ func (r *postgres) GuideStats(ctx context.Context, guideID uuid.UUID) (*domain.G
 	err := r.q(ctx).Raw(`WITH asked AS (
 			SELECT c.id, MIN(m.created_at) AS at
 			FROM conversations c JOIN conversation_messages m ON m.conversation_id = c.id AND m.sender_id = c.user_id
-			WHERE c.guide_id = ? AND m.created_at > now() - interval '90 days'
+			WHERE c.kind = 'legacy' AND c.guide_id = ? AND m.created_at > now() - interval '90 days'
 			GROUP BY c.id
 		)
 		SELECT COUNT(*) AS asked,

@@ -37,6 +37,7 @@ func (m *Module) Routes(rg *gin.RouterGroup) {
 	uploadLimit := middleware.RateLimit(d.Limiter, "upload", d.Config.RateLimit.UploadsPerHour, time.Hour, middleware.ByUserOrIP)
 
 	rg.GET("/reviews", h.List)
+	rg.GET("/reviews/latest", h.Latest)
 	rg.POST("/bookings/:id/review", middleware.NoStore(), auth, middleware.RequireRole(shared.RoleUser), uploadLimit, h.Create)
 	rg.POST("/reviews/:id/reply", middleware.NoStore(), auth, middleware.RequireRole(shared.RoleGuide), h.Reply)
 

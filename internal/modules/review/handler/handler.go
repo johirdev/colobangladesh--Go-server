@@ -138,3 +138,22 @@ func (h *Handler) SetVisibility(c *gin.Context) {
 	res, err := h.svc.SetVisibility(c.Request.Context(), id, *req.IsVisible)
 	reply(c, http.StatusOK, "review updated", res, err)
 }
+
+// Latest godoc
+//
+//	@Summary		Newest traveller reviews (home page)
+//	@Description	The 20 newest visible reviews that have a comment — kind=guide (tours) or kind=hotel (stays).
+//	@Description	The reviewer id is not exposed.
+//	@Tags			17. Reviews
+//	@Produce		json
+//	@Param			query	query		dto.LatestQuery	false	"kind + limit"
+//	@Success		200		{object}	response.Body{data=[]dto.Highlight}
+//	@Router			/reviews/latest [get]
+func (h *Handler) Latest(c *gin.Context) {
+	var q dto.LatestQuery
+	if !web.BindQuery(c, &q) {
+		return
+	}
+	res, err := h.svc.Latest(c.Request.Context(), q)
+	reply(c, http.StatusOK, "", res, err)
+}

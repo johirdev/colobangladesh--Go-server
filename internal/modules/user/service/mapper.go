@@ -60,7 +60,7 @@ func toProfile(p *domain.UserProfile) dto.ProfileResponse {
 	}
 	r := dto.ProfileResponse{
 		FullName: p.FullName, AvatarURL: p.AvatarURL, Bio: p.Bio, Gender: p.Gender,
-		CountryCode: p.CountryCode, City: p.City, PreferredLanguage: p.PreferredLanguage,
+		CountryCode: p.CountryCode, City: p.City, Address: p.Address, PreferredLanguage: p.PreferredLanguage,
 		WhatsappNumber: p.WhatsappNumber,
 	}
 	if p.DateOfBirth != nil {

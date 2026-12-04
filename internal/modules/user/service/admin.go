@@ -213,3 +213,37 @@ func (s *Service) AdminSetUserRole(ctx context.Context, adminID, targetID uuid.U
 	s.audit(ctx, &targetID, &adminID, domain.EventRoleChanged, meta, map[string]any{"from": u.Role, "to": role})
 	return s.GetMe(ctx, targetID)
 }
+
+// AdminUserOverview: the account at a glance for the admin user page — activity as a traveller,
+// a guide and a hotel owner, money totals, safety signals, signed-in devices and recent account
+// events. Read-only (users.view). Session tokens, document files and payout account numbers are
+// never included.
+func (s *Service) AdminUserOverview(ctx context.Context, id uuid.UUID) (*dto.AdminUserOverview, error) {
+	if _, err := s.Repo.FindUserByID(ctx, id); err != nil {
+		return nil, notFound(err, domain.ErrUserNotFound)
+	}
+	o, err := s.Repo.AdminOverview(ctx, id)
+	if err != nil {
+		return nil, err
+	}
+	out := &dto.AdminUserOverview{
+		Stats:          dto.OverviewStats(o.Stats),
+		TourBookings:   convertAll[domain.OverviewBooking, dto.OverviewBooking](o.TourBookings, func(v domain.OverviewBooking) dto.OverviewBooking { return dto.OverviewBooking(v) }),
+		HotelBookings:  convertAll(o.HotelBookings, func(v domain.OverviewHotelBooking) dto.OverviewHotelBooking { return dto.OverviewHotelBooking(v) }),
+		Reviews:        convertAll(o.Reviews, func(v domain.OverviewReview) dto.OverviewReview { return dto.OverviewReview(v) }),
+		Sessions:       convertAll(o.Sessions, func(v domain.OverviewSession) dto.OverviewSession { return dto.OverviewSession(v) }),
+		Events:         convertAll(o.Events, func(v domain.OverviewEvent) dto.OverviewEvent { return dto.OverviewEvent(v) }),
+		Withdrawals:    convertAll(o.Withdrawals, func(v domain.OverviewWithdrawal) dto.OverviewWithdrawal { return dto.OverviewWithdrawal(v) }),
+		ReportsAgainst: convertAll(o.ReportsAgainst, func(v domain.OverviewReport) dto.OverviewReport { return dto.OverviewReport(v) }),
+	}
+	return out, nil
+}
+
+// convertAll maps a slice, never returning nil (JSON [] instead of null).
+func convertAll[A, B any](in []A, f func(A) B) []B {
+	out := make([]B, 0, len(in))
+	for _, v := range in {
+		out = append(out, f(v))
+	}
+	return out
+}

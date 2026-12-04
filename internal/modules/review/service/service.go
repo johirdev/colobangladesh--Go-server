@@ -196,3 +196,35 @@ func shortName(full string) string {
 	last := []rune(parts[len(parts)-1])
 	return strings.Join(parts[:len(parts)-1], " ") + " " + string(last[0]) + "."
 }
+
+// Latest: the newest public reviews with text, for the home page (kind guide | hotel, max 20).
+func (s *Service) Latest(ctx context.Context, q dto.LatestQuery) ([]dto.Highlight, error) {
+	kind, limit := q.Kind, q.Limit
+	if kind == "" {
+		kind = "guide"
+	}
+	if limit <= 0 || limit > 20 {
+		limit = 20
+	}
+	rows, err := s.repo.Latest(ctx, kind, limit)
+	if err != nil {
+		return nil, err
+	}
+	out := make([]dto.Highlight, 0, len(rows))
+	for _, r := range rows {
+		h := dto.Highlight{ID: r.ID.String(), Kind: r.Kind, Rating: r.Rating, Title: r.Title, Comment: r.Comment, Photo: r.Photo,
+			CreatedAt: r.CreatedAt, ItemTitle: r.ItemTitle, Place: r.Place,
+			Author: dto.Author{FullName: r.AuthorName, AvatarURL: r.AuthorAvatar, CountryCode: r.AuthorCountry}}
+		if r.AuthorCountry != nil && *r.AuthorCountry != "" {
+			f := "https://flagcdn.com/w40/" + strings.ToLower(*r.AuthorCountry) + ".png"
+			h.Author.FlagURL = &f
+		}
+		h.Subject.ID, h.Subject.Name, h.Subject.Image, h.Subject.Slug = r.SubjectID.String(), r.SubjectName, r.SubjectImage, r.SubjectSlug
+		if r.ItemID != nil {
+			id := r.ItemID.String()
+			h.ItemID = &id
+		}
+		out = append(out, h)
+	}
+	return out, nil
+}

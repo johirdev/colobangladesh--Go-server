@@ -44,6 +44,8 @@ type Repository interface {
 	// users
 	CreateUser(ctx context.Context, u *User) error // also inserts Profile / GuideProfile when set
 	FindUserByID(ctx context.Context, id uuid.UUID) (*User, error)
+	// AdminOverview: activity, money, safety and device data of one account (admin user page).
+	AdminOverview(ctx context.Context, id uuid.UUID) (*AdminOverview, error)
 	FindUserByEmail(ctx context.Context, email string) (*User, error)
 	FindUserByPhone(ctx context.Context, phone string) (*User, error)
 	EmailExists(ctx context.Context, email string) (bool, error)

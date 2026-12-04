@@ -48,6 +48,8 @@ func (m *Module) Routes(rg *gin.RouterGroup) {
 	tourist := middleware.RequireRole(shared.RoleUser)
 	guide := middleware.RequireRole(shared.RoleGuide)
 	createLimit := middleware.RateLimit(d.Limiter, "booking", 30, time.Hour, middleware.ByUserOrIP)
+	// short burst window on new requests: max 5 in 10 minutes (on top of 30/hour)
+	requestBurst := middleware.RateLimit(d.Limiter, "booking-burst", 5, 10*time.Minute, middleware.ByUserOrIP)
 	payLimit := middleware.RateLimit(d.Limiter, "pay", 20, time.Hour, middleware.ByUserOrIP)
 	msgLimit := middleware.RateLimit(d.Limiter, "chat", 60, time.Minute, middleware.ByUserOrIP)
 	planLimit := middleware.RateLimit(d.Limiter, "plan", 60, time.Hour, middleware.ByUserOrIP)
@@ -66,7 +68,7 @@ func (m *Module) Routes(rg *gin.RouterGroup) {
 
 	b := rg.Group("/bookings", middleware.NoStore(), auth, d.AdminPerm(shared.PermBookingsView))
 	{
-		b.POST("", tourist, createLimit, h.Create)
+		b.POST("", tourist, requestBurst, createLimit, h.Create)
 		b.GET("/me", tourist, h.ListMine)
 		b.GET("/guide", guide, h.ListForGuide)
 		b.GET("/:id", h.Get)

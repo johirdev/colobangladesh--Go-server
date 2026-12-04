@@ -2,6 +2,7 @@ package service
 
 import (
 	"strings"
+	"unicode"
 
 	"cholobangladesh-server/internal/modules/booking/domain"
 	"cholobangladesh-server/internal/modules/booking/dto"
@@ -9,6 +10,39 @@ import (
 
 	"github.com/google/uuid"
 )
+
+// cleanText tidies free text from users before it is stored: drops control characters
+// (keeps line breaks and tabs), normalises line endings, squeezes runs of blank lines and
+// trims. Markup is already rejected by the "safe_text" rule; the frontend renders as text.
+func cleanText(p *string) *string {
+	if p == nil {
+		return nil
+	}
+	var b strings.Builder
+	blank := 0
+	for _, line := range strings.Split(strings.ReplaceAll(*p, "\r\n", "\n"), "\n") {
+		line = strings.TrimRightFunc(strings.Map(func(r rune) rune {
+			if r == '\t' {
+				return r
+			}
+			if unicode.IsControl(r) || r == '\u200b' || r == '\ufeff' {
+				return -1
+			}
+			return r
+		}, line), unicode.IsSpace)
+		if line == "" {
+			if blank++; blank > 1 {
+				continue
+			}
+		} else {
+			blank = 0
+		}
+		b.WriteString(line)
+		b.WriteByte('\n')
+	}
+	out := b.String()
+	return trim(&out)
+}
 
 func trim(p *string) *string {
 	if p == nil {

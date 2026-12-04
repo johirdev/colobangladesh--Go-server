@@ -14,10 +14,11 @@ type CreateBookingRequest struct {
 	GigID    string `json:"gig_id" binding:"required,uuid" example:"0193a0c4-9f7e-7c2a-a1d3-5f2b9c8e4d10"`
 	TourDate string `json:"tour_date" binding:"required,datetime=2006-01-02" example:"2026-12-20"`
 	// EndDate of a multi-day tour (inclusive). Default: tour_date + the gig's duration in days - 1.
-	EndDate      *string `json:"end_date" binding:"omitempty,datetime=2006-01-02" example:"2026-12-22"`
-	StartTime    *string `json:"start_time" binding:"omitempty,datetime=15:04" example:"08:00"`
-	GroupSize    int     `json:"group_size" binding:"required,gte=1,lte=100" example:"4"`
-	Note         *string `json:"note" binding:"omitempty,max=1000" example:"Two kids in the group, we are vegetarian."`
+	EndDate   *string `json:"end_date" binding:"omitempty,datetime=2006-01-02" example:"2026-12-22"`
+	StartTime *string `json:"start_time" binding:"omitempty,datetime=15:04" example:"08:00"`
+	GroupSize int     `json:"group_size" binding:"required,gte=1,lte=100" example:"4"`
+	// Note: plain text only (HTML / script markup is rejected with rule "safe_text").
+	Note         *string `json:"note" binding:"omitempty,max=1000,safe_text" example:"Two kids in the group, we are vegetarian."`
 	ContactPhone *string `json:"contact_phone" binding:"omitempty,intl_phone" example:"+8801712345678"`
 }
 
